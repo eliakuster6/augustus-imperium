@@ -122,6 +122,11 @@ int imperium_realm_found_outpost(imperium_region region);
 int imperium_realm_switch_to_city(int city_id);
 
 /**
+ * Changes the status of the current city (e.g. when an outpost is pacified) and saves the realm file.
+ */
+void imperium_realm_set_current_city_status(imperium_city_status status);
+
+/**
  * Writes the saved game of the current city and the realm file.
  * Does nothing when the current game is not part of a realm.
  * @return 1 on success

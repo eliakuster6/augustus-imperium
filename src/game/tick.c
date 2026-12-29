@@ -39,6 +39,7 @@
 #include "figure/formation.h"
 #include "figure/formation_legion.h"
 #include "game/campaign/provinces.h"
+#include "game/imperium/outpost.h"
 #include "figuretype/crime.h"
 #include "game/file.h"
 #include "game/settings.h"
@@ -96,6 +97,7 @@ static void advance_month(void)
     city_victory_update_months_to_govern();
     formation_legion_update_equipment_monthly();
     campaign_provinces_update_monthly();
+    imperium_outpost_update_monthly();
     formation_update_monthly_morale_at_rest();
     city_message_decrease_delays();
     city_sentiment_decrement_blessing_boost();
