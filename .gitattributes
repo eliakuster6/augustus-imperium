@@ -1,2 +1,3 @@
 # Prevent some header files from being detected as C++ or Objective-C
 *.h linguist-language=C
+res/update/*.bat text eol=crlf

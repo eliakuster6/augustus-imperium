@@ -22,6 +22,9 @@ Get the latest version for **Windows** and **Mac** (Intel and Apple Silicon) her
 - **Mac:** open `augustus-imperium-mac.dmg` and drag Augustus into "Applications". On first launch use
   **right-click → Open** (the app is not notarized by Apple). If macOS says the app is "damaged", run
   `xattr -cr /Applications/augustus.app` in Terminal.
+- **Updates:** the download includes an update script (Mac: `Augustus-aktualisieren.command`, Windows:
+  `Augustus-aktualisieren.bat` in the Augustus folder). Double-click it: it downloads the newest version from the
+  `latest` release and replaces the old one. No GitHub account is needed.
 
 Both packages include extra maps (`maps`) and the manual (`manual`).
 

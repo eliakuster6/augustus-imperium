@@ -23,6 +23,8 @@ case "$BUILD_TARGET" in
 	cp -R augustus.app dmg_root/
 	cp -R maps manual dmg_root/
 	ln -s /Applications dmg_root/Applications
+	cp ../res/update/Augustus-aktualisieren.command dmg_root/
+	chmod +x dmg_root/Augustus-aktualisieren.command
 	hdiutil create -volname Augustus -srcfolder dmg_root -ov -format UDZO augustus.dmg
 	if [[ "$GITHUB_REF" =~ ^refs/tags/v ]]
 	then
