@@ -392,6 +392,24 @@ void load_augustus_messages(void)
     set_message_parameters(m, TR_IMPERIUM_MESSAGE_TITLE_OUTPOST_PLUNDERED,
         TR_IMPERIUM_MESSAGE_TEXT_OUTPOST_PLUNDERED, 1, MESSAGE_TYPE_GENERAL);
     i += 1;
+
+    // Imperium: MESSAGE_IMPERIUM_PROVINCE_CONQUERED = 177
+    m = &data.message_entries[i];
+    set_message_parameters(m, TR_IMPERIUM_MESSAGE_TITLE_PROVINCE_CONQUERED,
+        TR_IMPERIUM_MESSAGE_TEXT_PROVINCE_CONQUERED, 1, MESSAGE_TYPE_GENERAL);
+    i += 1;
+
+    // Imperium: MESSAGE_IMPERIUM_EMPIRE_DEFEATED = 178
+    m = &data.message_entries[i];
+    set_message_parameters(m, TR_IMPERIUM_MESSAGE_TITLE_EMPIRE_DEFEATED,
+        TR_IMPERIUM_MESSAGE_TEXT_EMPIRE_DEFEATED, 1, MESSAGE_TYPE_GENERAL);
+    i += 1;
+
+    // Imperium: MESSAGE_IMPERIUM_WAR_LOST = 179
+    m = &data.message_entries[i];
+    set_message_parameters(m, TR_IMPERIUM_MESSAGE_TITLE_WAR_LOST,
+        TR_IMPERIUM_MESSAGE_TEXT_WAR_LOST, 1, MESSAGE_TYPE_GENERAL);
+    i += 1;
   
 }
 
