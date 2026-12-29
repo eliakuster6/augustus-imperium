@@ -1,5 +1,6 @@
 #include "realm.h"
 
+#include "city/finance.h"
 #include "city/population.h"
 #include "core/buffer.h"
 #include "core/dir.h"
@@ -23,6 +24,7 @@
 #include <time.h>
 
 #define INDEX_FILE "imperium.xml"
+#define OUTPOST_MIN_POPULATION (2 * IMPERIUM_OUTPOST_SETTLERS)
 #define REALM_FILE "realm.xml"
 
 static const uint8_t REALM_VARIABLE[] = "imperium_realm";
@@ -218,6 +220,8 @@ static int xml_start_city(void)
     memset(city, 0, sizeof(imperium_city));
     city->id = xml_parser_get_attribute_int("id");
     copy_attribute_text("name", city->name, IMPERIUM_NAME_MAX);
+    city->region = xml_parser_has_attribute("region") ?
+        xml_parser_get_attribute_int("region") : IMPERIUM_REGION_NONE;
     city->terrain = xml_parser_get_attribute_int("terrain");
     if (city->terrain < 0 || city->terrain >= IMPERIUM_TERRAIN_MAX) {
         city->terrain = IMPERIUM_TERRAIN_PLAIN;
@@ -271,6 +275,7 @@ static int save_realm(void)
         xml_exporter_new_element("city");
         xml_exporter_add_attribute_int("id", city->id);
         xml_exporter_add_attribute_text("name", city->name);
+        xml_exporter_add_attribute_int("region", city->region);
         xml_exporter_add_attribute_int("terrain", city->terrain);
         xml_exporter_add_attribute_int("size", city->size);
         xml_exporter_add_attribute_int("seed", (int) city->seed);
@@ -292,6 +297,26 @@ static imperium_city *find_city(int city_id)
         }
     }
     return 0;
+}
+
+/** Names the scenario after the city and marks the running game as a city of the realm. */
+static void mark_current_game(int realm_id, const imperium_city *city)
+{
+    uint8_t scenario_city_name[IMPERIUM_NAME_MAX];
+    encoding_from_utf8(city->name, scenario_city_name, IMPERIUM_NAME_MAX);
+    scenario_set_name(scenario_city_name);
+    set_variable(REALM_VARIABLE, realm_id);
+    set_variable(CITY_VARIABLE, city->id);
+}
+
+static int load_city(int city_id)
+{
+    const char *path = city_save_path(data.realm.id, city_id);
+    if (game_file_load_saved_game(path) != FILE_LOAD_SUCCESS) {
+        log_error("Imperium: unable to load city", path, city_id);
+        return 0;
+    }
+    return 1;
 }
 
 // --- public functions ---
@@ -324,20 +349,17 @@ int imperium_realm_start_new(void)
 
     imperium_city *rome = &realm->cities[0];
     rome->id = 1;
+    rome->region = IMPERIUM_REGION_NONE;
     encoding_to_utf8(translation_for(TR_IMPERIUM_CAPITAL_NAME), rome->name, IMPERIUM_NAME_MAX, 0);
     rome->terrain = IMPERIUM_TERRAIN_RIVER;
     rome->size = IMPERIUM_MAP_SIZE_CAPITAL;
     rome->seed = (uint32_t) time(0);
     rome->status = IMPERIUM_CITY_CAPITAL;
 
-    if (!imperium_random_map_start(rome->terrain, rome->size, rome->seed)) {
+    if (!imperium_random_map_start(rome->terrain, rome->size, rome->seed, IMPERIUM_START_YEAR)) {
         return 0;
     }
-    uint8_t scenario_city_name[IMPERIUM_NAME_MAX];
-    encoding_from_utf8(rome->name, scenario_city_name, IMPERIUM_NAME_MAX);
-    scenario_set_name(scenario_city_name);
-    set_variable(REALM_VARIABLE, realm_id);
-    set_variable(CITY_VARIABLE, rome->id);
+    mark_current_game(realm_id, rome);
     rome->founded_year = game_time_year();
     data.loaded_realm_id = realm_id;
     return imperium_realm_save_current_city();
@@ -410,4 +432,96 @@ void imperium_realm_on_game_saved(const char *filename)
         return;
     }
     imperium_realm_save_current_city();
+}
+
+int imperium_realm_current_city_id(void)
+{
+    return imperium_realm_is_active() ? get_variable(CITY_VARIABLE) : 0;
+}
+
+imperium_found_result imperium_realm_can_found_outpost(imperium_region region)
+{
+    if (!imperium_realm_get_current()) {
+        return IMPERIUM_FOUND_NOT_IN_REALM;
+    }
+    for (int i = 0; i < data.realm.num_cities; i++) {
+        if (data.realm.cities[i].region == (int) region) {
+            return IMPERIUM_FOUND_REGION_TAKEN;
+        }
+    }
+    if (data.realm.num_cities >= IMPERIUM_MAX_CITIES) {
+        return IMPERIUM_FOUND_MAX_CITIES;
+    }
+    if (city_finance_treasury() < IMPERIUM_OUTPOST_COST) {
+        return IMPERIUM_FOUND_NO_MONEY;
+    }
+    if (city_population() < OUTPOST_MIN_POPULATION) {
+        return IMPERIUM_FOUND_NO_PEOPLE;
+    }
+    return IMPERIUM_FOUND_OK;
+}
+
+int imperium_realm_found_outpost(imperium_region region)
+{
+    if (imperium_realm_can_found_outpost(region) != IMPERIUM_FOUND_OK) {
+        return 0;
+    }
+    int home_city = get_variable(CITY_VARIABLE);
+
+    // the founding city pays and sends settlers
+    city_finance_treasury_add(-IMPERIUM_OUTPOST_COST);
+    city_population_remove_for_troop_request(IMPERIUM_OUTPOST_SETTLERS);
+    if (!imperium_realm_save_current_city()) {
+        return 0;
+    }
+    int start_year = game_time_year();
+
+    int new_id = 1;
+    for (int i = 0; i < data.realm.num_cities; i++) {
+        if (data.realm.cities[i].id >= new_id) {
+            new_id = data.realm.cities[i].id + 1;
+        }
+    }
+    imperium_city *outpost = &data.realm.cities[data.realm.num_cities++];
+    memset(outpost, 0, sizeof(imperium_city));
+    outpost->id = new_id;
+    outpost->region = region;
+    encoding_to_utf8(translation_for(imperium_region_name(region)), outpost->name, IMPERIUM_NAME_MAX, 0);
+    outpost->terrain = imperium_region_terrain(region);
+    outpost->size = IMPERIUM_MAP_SIZE_OUTPOST;
+    outpost->seed = (uint32_t) time(0);
+    outpost->status = IMPERIUM_CITY_OUTPOST;
+    outpost->founded_year = start_year;
+
+    int realm_id = data.realm.id;
+    if (!imperium_random_map_start(outpost->terrain, outpost->size, outpost->seed, start_year)) {
+        log_error("Imperium: unable to found the outpost", 0, region);
+        data.realm.num_cities--;
+        load_city(home_city);
+        return 0;
+    }
+    data.loaded_realm_id = realm_id;
+    mark_current_game(realm_id, outpost);
+    return imperium_realm_save_current_city();
+}
+
+int imperium_realm_switch_to_city(int city_id)
+{
+    if (!imperium_realm_get_current() || !find_city(city_id)) {
+        return 0;
+    }
+    int current = get_variable(CITY_VARIABLE);
+    if (city_id == current) {
+        return 1;
+    }
+    if (!imperium_realm_save_current_city()) {
+        return 0;
+    }
+    if (!load_city(city_id)) {
+        load_city(current);
+        return 0;
+    }
+    data.realm.current_city = city_id;
+    save_realm();
+    return 1;
 }
