@@ -10,6 +10,7 @@
 #include "figure/type.h"
 #include "game/imperium/realm.h"
 #include "game/imperium/terrain_type.h"
+#include "game/imperium/war.h"
 #include "scenario/allowed_building.h"
 #include "scenario/custom_variable.h"
 #include "scenario/data.h"
@@ -150,17 +151,29 @@ static void attack(void)
     set_value(NEXT_ATTACK_VARIABLE, interval);
 }
 
-static void pacify(void)
+void imperium_outpost_pacify(int post_message)
 {
     set_value(OUTPOST_VARIABLE, 0);
     set_large_buildings_allowed(1);
     imperium_realm_set_current_city_status(IMPERIUM_CITY_PACIFIED);
-    city_message_post(1, MESSAGE_IMPERIUM_OUTPOST_PACIFIED, 0, 0);
+    if (post_message) {
+        city_message_post(1, MESSAGE_IMPERIUM_OUTPOST_PACIFIED, 0, 0);
+    }
+}
+
+static int is_in_empire(void)
+{
+    const imperium_city *city = imperium_realm_current_city();
+    return city && city->region >= IMPERIUM_REGION_FREE_MAX;
 }
 
 void imperium_outpost_update_monthly(void)
 {
     if (!imperium_outpost_is_unpacified()) {
+        return;
+    }
+    if (imperium_war_update_monthly()) {
+        // a war camp: the empire attacks in waves instead
         return;
     }
     int enemies_in_city = city_figures_total_invading_enemies() > 0;
@@ -185,7 +198,8 @@ void imperium_outpost_update_monthly(void)
         set_value(NEXT_ATTACK_VARIABLE, next_attack);
     }
 
-    if (peace >= IMPERIUM_OUTPOST_PEACE_MONTHS && imperium_outpost_has_fort()) {
-        pacify();
+    // the provinces of the great empires can only be won by a campaign
+    if (peace >= IMPERIUM_OUTPOST_PEACE_MONTHS && imperium_outpost_has_fort() && !is_in_empire()) {
+        imperium_outpost_pacify(1);
     }
 }

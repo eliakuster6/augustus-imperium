@@ -21,6 +21,7 @@
 #include "figure/formation.h"
 #include "game/campaign.h"
 #include "game/imperium/realm.h"
+#include "game/imperium/war.h"
 #include "game/time.h"
 #include "scenario/custom_variable.h"
 #include "scenario/event/controller.h"
@@ -504,12 +505,34 @@ static unsigned int create_text(translation_key prefix, const char *name_utf8, i
     return scenario_text_get_new(text);
 }
 
+/** The question of a raid by a great empire the realm is at war with. */
+static unsigned int create_war_question(int empire, const char *name_utf8)
+{
+    uint8_t text[CRISIS_TEXT_MAX];
+    const uint8_t *end = text + CRISIS_TEXT_MAX;
+    uint8_t name[PROVINCE_NAME_MAX];
+    encoding_from_utf8(name_utf8, name, PROVINCE_NAME_MAX);
+    uint8_t *cursor = append_text(text, translation_for(TR_IMPERIUM_WAR_CRISIS_QUESTION), end);
+    cursor = append_text(cursor, translation_for(imperium_empire_name(empire)), end);
+    cursor = append_text(cursor, translation_for(TR_IMPERIUM_WAR_CRISIS_QUESTION_PROVINCE), end);
+    cursor = append_text(cursor, name, end);
+    append_text(cursor, translation_for(TR_IMPERIUM_CRISIS_QUESTION_END), end);
+    return scenario_text_get_new(text);
+}
+
 static void start_crisis(void)
 {
     int num_provinces = campaign_provinces_count_active();
     int chance = num_provinces * CRISIS_CHANCE_PERCENT_PER_PROVINCE;
-    if (chance > CRISIS_MAX_CHANCE_PERCENT) {
-        chance = CRISIS_MAX_CHANCE_PERCENT;
+    int max_chance = CRISIS_MAX_CHANCE_PERCENT;
+    // while the realm is at war with a great empire, the empire raids its cities as well
+    int war_empire = imperium_realm_is_active() ? imperium_war_active_empire() : IMPERIUM_EMPIRE_NONE;
+    if (war_empire != IMPERIUM_EMPIRE_NONE) {
+        chance *= 2;
+        max_chance *= 2;
+    }
+    if (chance > max_chance) {
+        chance = max_chance;
     }
     if (random_between_from_stdlib(0, 100) >= chance) {
         return;
@@ -525,8 +548,12 @@ static void start_crisis(void)
     }
 
     uint32_t text_ids[DECISION_MAX] = { 0 };
-    text_ids[DECISION_NOT_MADE] = create_text(TR_IMPERIUM_CRISIS_QUESTION, province->name, -1,
-        TR_IMPERIUM_CRISIS_QUESTION_END);
+    if (war_empire != IMPERIUM_EMPIRE_NONE) {
+        text_ids[DECISION_NOT_MADE] = create_war_question(war_empire, province->name);
+    } else {
+        text_ids[DECISION_NOT_MADE] = create_text(TR_IMPERIUM_CRISIS_QUESTION, province->name, -1,
+            TR_IMPERIUM_CRISIS_QUESTION_END);
+    }
     text_ids[DECISION_OPTION_1] = create_text(TR_IMPERIUM_CRISIS_OPTION_GOLD, 0, gold, TR_IMPERIUM_CRISIS_DENARII);
     text_ids[DECISION_OPTION_2] = create_text(TR_IMPERIUM_CRISIS_OPTION_WEAPONS, 0, weapons,
         TR_IMPERIUM_CRISIS_LOADS);

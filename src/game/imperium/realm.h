@@ -31,13 +31,15 @@
 typedef enum {
     IMPERIUM_CITY_CAPITAL = 0,
     IMPERIUM_CITY_OUTPOST = 1,  /**< Founded, not pacified yet */
-    IMPERIUM_CITY_PACIFIED = 2  /**< Outpost that may grow freely */
+    IMPERIUM_CITY_PACIFIED = 2, /**< Outpost that may grow freely, or a conquered province */
+    IMPERIUM_CITY_WAR_CAMP = 3  /**< Camp of a campaign against a great empire */
 } imperium_city_status;
 
 typedef enum {
     IMPERIUM_FOUND_OK = 0,
     IMPERIUM_FOUND_NOT_IN_REALM,
     IMPERIUM_FOUND_REGION_TAKEN,
+    IMPERIUM_FOUND_NOT_FREE_LAND,
     IMPERIUM_FOUND_MAX_CITIES,
     IMPERIUM_FOUND_NO_MONEY,
     IMPERIUM_FOUND_NO_PEOPLE
@@ -102,6 +104,11 @@ const imperium_realm *imperium_realm_get_current(void);
 int imperium_realm_current_city_id(void);
 
 /**
+ * The city that is currently played, or 0 outside of a realm.
+ */
+const imperium_city *imperium_realm_current_city(void);
+
+/**
  * Whether an outpost can be founded in the region from the current city.
  */
 imperium_found_result imperium_realm_can_found_outpost(imperium_region region);
@@ -113,6 +120,15 @@ imperium_found_result imperium_realm_can_found_outpost(imperium_region region);
  * @return 1 on success. On failure the previous city is loaded again.
  */
 int imperium_realm_found_outpost(imperium_region region);
+
+/**
+ * Starts a campaign into a province of a great empire (see game/imperium/war.h): the current city
+ * pays IMPERIUM_WAR_COST denarii and sends IMPERIUM_WAR_SETTLERS settlers and is saved. Then the war
+ * camp is founded, or, after a lost campaign, the outpost in the province becomes a war camp again.
+ * Afterwards the caller shows the city window.
+ * @return 1 on success. On failure the previous city is loaded again.
+ */
+int imperium_realm_start_war(imperium_region region);
 
 /**
  * Saves the current city and loads another city of the realm.
