@@ -13,6 +13,7 @@
 #include "core/image.h"
 #include "core/random.h"
 #include "figure/figure.h"
+#include "game/imperium/terrain_type.h"
 #include "game/time.h"
 #include "map/building_tiles.h"
 #include "scenario/property.h"
@@ -235,9 +236,12 @@ void building_industry_update_production(int new_day)
 {
     int striking_buildings = 0;
 
+    int terrain = imperium_terrain_get_current();
     for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
         building_type type = resource_get_data(r)->industry;
         int is_storable = resource_is_storable(r);
+        // Imperium: the terrain of a generated map makes some raw materials easier or harder to produce
+        int terrain_bonus = terrain >= 0 ? imperium_terrain_production_bonus(terrain, r) : 0;
         for (building *b = building_first_of_type(type); b; b = b->next_of_type) {
             if (b->state != BUILDING_STATE_IN_USE) {
                 continue;
@@ -296,6 +300,9 @@ void building_industry_update_production(int new_day)
                 if (b->num_workers > 0 && b->has_water_access == 1 && progress == 0) {
                     progress = 1;
                 }
+            }
+            if (terrain_bonus) {
+                progress = calc_adjust_with_percentage(progress, 100 + terrain_bonus);
             }
             b->data.industry.progress += progress;
 
