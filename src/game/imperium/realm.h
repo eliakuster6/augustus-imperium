@@ -16,13 +16,16 @@
  */
 
 #include "game/imperium/random_map.h"
+#include "game/imperium/region.h"
 #include "game/imperium/terrain_type.h"
 #include "game/resource.h"
 
 #include <stdint.h>
 
-#define IMPERIUM_MAX_CITIES 16
+#define IMPERIUM_MAX_CITIES (1 + IMPERIUM_REGION_MAX)
 #define IMPERIUM_NAME_MAX 64
+#define IMPERIUM_OUTPOST_COST 2000
+#define IMPERIUM_OUTPOST_SETTLERS 100
 
 typedef enum {
     IMPERIUM_CITY_CAPITAL = 0,
@@ -30,9 +33,19 @@ typedef enum {
     IMPERIUM_CITY_PACIFIED = 2  /**< Outpost that may grow freely */
 } imperium_city_status;
 
+typedef enum {
+    IMPERIUM_FOUND_OK = 0,
+    IMPERIUM_FOUND_NOT_IN_REALM,
+    IMPERIUM_FOUND_REGION_TAKEN,
+    IMPERIUM_FOUND_MAX_CITIES,
+    IMPERIUM_FOUND_NO_MONEY,
+    IMPERIUM_FOUND_NO_PEOPLE
+} imperium_found_result;
+
 typedef struct {
     int id;
     char name[IMPERIUM_NAME_MAX]; /**< UTF-8 */
+    int region;                   /**< imperium_region, IMPERIUM_REGION_NONE for Rome */
     imperium_terrain_type terrain;
     imperium_map_size size;
     uint32_t seed;
@@ -80,6 +93,31 @@ int imperium_realm_is_active(void);
  * The realm of the game that is currently played, or 0.
  */
 const imperium_realm *imperium_realm_get_current(void);
+
+/**
+ * Id of the city that is currently played, or 0 outside of a realm.
+ */
+int imperium_realm_current_city_id(void);
+
+/**
+ * Whether an outpost can be founded in the region from the current city.
+ */
+imperium_found_result imperium_realm_can_found_outpost(imperium_region region);
+
+/**
+ * Founds an outpost in the region: the current city pays IMPERIUM_OUTPOST_COST denarii and sends
+ * IMPERIUM_OUTPOST_SETTLERS settlers, is saved, and the new outpost is started.
+ * Afterwards the caller shows the city window.
+ * @return 1 on success. On failure the previous city is loaded again.
+ */
+int imperium_realm_found_outpost(imperium_region region);
+
+/**
+ * Saves the current city and loads another city of the realm.
+ * Afterwards the caller shows the city window.
+ * @return 1 on success
+ */
+int imperium_realm_switch_to_city(int city_id);
 
 /**
  * Writes the saved game of the current city and the realm file.

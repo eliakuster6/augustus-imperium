@@ -9,6 +9,8 @@
 
 #include <stdint.h>
 
+#define IMPERIUM_START_YEAR -300
+
 typedef enum {
     IMPERIUM_MAP_SIZE_OUTPOST = 0, /**< 100 x 100 tiles */
     IMPERIUM_MAP_SIZE_CAPITAL = 1  /**< 160 x 160 tiles */
@@ -20,9 +22,10 @@ typedef enum {
  * @param type Terrain type
  * @param size Map size
  * @param seed Seed of the map
+ * @param start_year Year in which the city starts
  * @return 1 on success, 0 if the map could not be created or loaded
  */
-int imperium_random_map_start(imperium_terrain_type type, imperium_map_size size, uint32_t seed);
+int imperium_random_map_start(imperium_terrain_type type, imperium_map_size size, uint32_t seed, int start_year);
 
 /**
  * Allows the current city to produce exactly the raw materials and food of a terrain type.
