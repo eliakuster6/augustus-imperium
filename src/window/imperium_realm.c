@@ -3,6 +3,7 @@
 #include "city/population.h"
 #include "core/encoding.h"
 #include "game/campaign/provinces.h"
+#include "game/imperium/outpost.h"
 #include "game/imperium/realm.h"
 #include "game/imperium/terrain_type.h"
 #include "graphics/button.h"
@@ -103,6 +104,13 @@ static void draw_foreground(void)
     uint8_t title[IMPERIUM_NAME_MAX];
     encoding_from_utf8(realm->name, title, IMPERIUM_NAME_MAX);
     text_draw_centered(title, 48, 46, 544, FONT_LARGE_BLACK, 0);
+    if (imperium_outpost_is_unpacified()) {
+        int width = text_draw(translation_for(TR_IMPERIUM_PACIFICATION), 56, 64, FONT_NORMAL_BLACK, 0);
+        width += text_draw_number(imperium_outpost_peace_months(), '@', "", 56 + width, 64, FONT_NORMAL_BLACK, 0);
+        width += text_draw(translation_for(TR_IMPERIUM_PACIFICATION_MONTHS), 56 + width, 64, FONT_NORMAL_BLACK, 0);
+        text_draw(translation_for(imperium_outpost_has_fort() ? TR_IMPERIUM_FORT_YES : TR_IMPERIUM_FORT_NO),
+            56 + width, 64, FONT_NORMAL_BLACK, 0);
+    }
 
     inner_panel_draw(48, 80, 34, 19);
     text_draw(translation_for(TR_IMPERIUM_REALM_CITY), COLUMN_NAME, 88, FONT_NORMAL_WHITE, 0);
