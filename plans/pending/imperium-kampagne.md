@@ -99,6 +99,10 @@ Files to touch: `src/game/imperium/terrain_type.c/.h` (neu), Produktions-/Handel
 | Reich-Markierung im Spielstand | Versteckte Szenario-Variablen `imperium_realm` / `imperium_city` | Spielstandformat bleibt gleich (wie Provinzkrisen) |
 | Reich-Speicherung | Jedes Speichern (auch Autosave) schreibt zusätzlich `city<N>.svx` + `realm.xml` | „Fortsetzen“ hat immer den neuesten Stand |
 | Rom | Gelände Fluss, 160×160, Startgeld 8000 | Tiber; grosse Hauptstadt |
+| Regionen | 12 feste: Hispanien (Ebene), Gallien (Fluss), Germanien (Wald), Britannien (Küste), Sizilien (Insel), Afrika (Wüste), Dakien (Gebirge), Sarmatien (Steppe), Griechenland (Küste), Korsika (Insel), Rätien (Gebirge), Pannonien (Ebene) | Jedes Gelände mindestens einmal; Liste statt Kartenbild (einfach, später erweiterbar) |
+| Max. Städte | Rom + 12 Regionen = 13 | Passt ohne Scrollen ins Reich-Fenster |
+| Gründen = Wechseln | Gründung speichert die Heimatstadt und startet sofort den Außenposten; Wechseln kam deshalb schon in 3.1 | Ohne Rückweg wäre die Gründung eine Einbahnstraße |
+| Mindestbevölkerung zum Gründen | 200 (damit 100 Siedler gehen können) | Stadt soll nicht leergeräumt werden |
 | Gebirge ohne Höhenstufen | Berge als Felsrücken, keine Erhebungen/Rampen in Phase 1 | Rampen-Logik riskant; später möglich |
 
 ## Not yet specified
@@ -115,6 +119,6 @@ Files to touch: `src/game/imperium/terrain_type.c/.h` (neu), Produktions-/Handel
 | Phase | Status |
 | --- | --- |
 | 1 Zufallskarten | gemergt (PR #9), Spieltest offen |
-| 2 Rom | PR offen |
-| 3 Aussenposten | offen |
+| 2 Rom | gemergt (PR #10) |
+| 3 Aussenposten | 3.1 Gründen + Wechseln: PR offen; 3.2 Zeit/Lieferungen, 3.3 Feinde/Befriedung offen |
 | 4 Gelände | offen |

@@ -11,6 +11,7 @@
 #include "core/string.h"
 #include "empire/city.h"
 #include "game/campaign.h"
+#include "game/imperium/realm.h"
 #include "figure/formation_legion.h"
 #include "graphics/button.h"
 #include "graphics/generic_button.h"
@@ -28,6 +29,7 @@
 #include "window/empire.h"
 #include "window/gift_to_emperor.h"
 #include "window/imperium_provinces.h"
+#include "window/imperium_realm.h"
 #include "window/option_popup.h"
 #include "window/popup_dialog.h"
 #include "window/resource_settings.h"
@@ -200,6 +202,12 @@ static int draw_background(void)
     return ADVISOR_HEIGHT;
 }
 
+/** Provinces button in campaigns, realm button in the Imperium campaign */
+static int has_fourth_button(void)
+{
+    return game_campaign_is_active() || imperium_realm_is_active();
+}
+
 static void draw_foreground(void)
 {
     inner_panel_draw(64, 324, 32, 6);
@@ -220,9 +228,10 @@ static void draw_foreground(void)
     button_border_draw(320, 341, 250, 20, data.focus_button_id == 3);
     lang_text_draw_centered(52, 49, 320, 346, 250, FONT_NORMAL_WHITE);
 
-    if (game_campaign_is_active()) {
+    if (has_fourth_button()) {
         button_border_draw(460, 14, 150, 20, data.focus_button_id == 4);
-        text_draw_centered(translation_for(TR_IMPERIUM_PROVINCES_BUTTON), 460, 19, 150, FONT_NORMAL_BLACK, 0);
+        text_draw_centered(translation_for(imperium_realm_is_active() ?
+            TR_IMPERIUM_REALM_BUTTON : TR_IMPERIUM_PROVINCES_BUTTON), 460, 19, 150, FONT_NORMAL_BLACK, 0);
     }
 
     grid_box_draw(&request_buttons);
@@ -233,7 +242,7 @@ static void draw_foreground(void)
 
 static int handle_mouse(const mouse *m)
 {
-    if (generic_buttons_handle_mouse(m, 0, 0, imperial_buttons, game_campaign_is_active() ? 4 : 3,
+    if (generic_buttons_handle_mouse(m, 0, 0, imperial_buttons, has_fourth_button() ? 4 : 3,
         &data.focus_button_id)) {
         return 1;
     }
@@ -257,7 +266,11 @@ static void button_gift_to_emperor(const generic_button *button)
 
 static void button_provinces(const generic_button *button)
 {
-    window_imperium_provinces_show();
+    if (imperium_realm_is_active()) {
+        window_imperium_realm_show();
+    } else {
+        window_imperium_provinces_show();
+    }
 }
 
 static void confirm_nothing(int accepted, int checked)
