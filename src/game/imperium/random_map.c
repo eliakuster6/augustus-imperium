@@ -126,6 +126,7 @@ int imperium_random_map_start(imperium_terrain_type type, imperium_map_size size
 
 void imperium_random_map_apply_terrain_resources(imperium_terrain_type type)
 {
+    imperium_terrain_set_current(type);
     for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
         if (resource_is_food(r) || resource_is_raw_material(r)) {
             empire_city_change_own_resource_availability(r, imperium_terrain_can_produce(type, r));
