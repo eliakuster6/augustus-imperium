@@ -9,6 +9,7 @@
 #include "figure/formation.h"
 #include "figure/type.h"
 #include "game/imperium/realm.h"
+#include "game/imperium/terrain_type.h"
 #include "scenario/allowed_building.h"
 #include "scenario/custom_variable.h"
 #include "scenario/data.h"
@@ -131,6 +132,10 @@ static void attack(void)
 {
     int attacks = get_value(ATTACKS_VARIABLE);
     int size = ATTACK_BASE_SIZE + attacks * ATTACK_GROWTH_PER_ATTACK;
+    int terrain = imperium_terrain_get_current();
+    if (terrain >= 0) {
+        size = size * (100 + imperium_terrain_attack_size_bonus(terrain)) / 100;
+    }
     if (size > ATTACK_MAX_SIZE) {
         size = ATTACK_MAX_SIZE;
     }
@@ -138,8 +143,11 @@ static void attack(void)
     scenario_invasion_start_from_action(INVASION_TYPE_ENEMY_ARMY, size, MAX_INVASION_POINTS,
         FORMATION_ATTACK_RANDOM, ENEMY_UNDEFINED);
     set_value(ATTACKS_VARIABLE, attacks + 1);
-    set_value(NEXT_ATTACK_VARIABLE,
-        random_between_from_stdlib(ATTACK_INTERVAL_MIN_MONTHS, ATTACK_INTERVAL_MAX_MONTHS + 1));
+    int interval = random_between_from_stdlib(ATTACK_INTERVAL_MIN_MONTHS, ATTACK_INTERVAL_MAX_MONTHS + 1);
+    if (terrain >= 0) {
+        interval = interval * (100 + imperium_terrain_attack_interval_bonus(terrain)) / 100;
+    }
+    set_value(NEXT_ATTACK_VARIABLE, interval);
 }
 
 static void pacify(void)
