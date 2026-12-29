@@ -374,6 +374,12 @@ void load_augustus_messages(void)
     set_message_parameters(m, TR_IMPERIUM_MESSAGE_TITLE_SIEGE_ENGINES,
         TR_IMPERIUM_MESSAGE_TEXT_SIEGE_ENGINES, 1, MESSAGE_TYPE_GENERAL);
     i += 1;
+
+    // Imperium: MESSAGE_IMPERIUM_REALM_DELIVERY = 174
+    m = &data.message_entries[i];
+    set_message_parameters(m, TR_IMPERIUM_MESSAGE_TITLE_REALM_DELIVERY,
+        TR_IMPERIUM_MESSAGE_TEXT_REALM_DELIVERY, 0, MESSAGE_TYPE_GENERAL);
+    i += 1;
   
 }
 

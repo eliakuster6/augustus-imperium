@@ -19,6 +19,20 @@ void game_time_init(int year)
     data.year = year;
 }
 
+void game_time_set_date_forward(int year, int month)
+{
+    int months_now = data.year * 12 + data.month;
+    int months_then = year * 12 + month;
+    if (months_then <= months_now) {
+        return;
+    }
+    data.total_days += (months_then - months_now) * GAME_TIME_DAYS_PER_MONTH - data.day;
+    data.year = year;
+    data.month = month;
+    data.day = 0;
+    data.tick = 0;
+}
+
 int game_time_tick(void)
 {
     return data.tick;

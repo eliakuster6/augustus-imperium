@@ -2,6 +2,7 @@
 
 #include "city/population.h"
 #include "core/encoding.h"
+#include "game/campaign/provinces.h"
 #include "game/imperium/realm.h"
 #include "game/imperium/terrain_type.h"
 #include "graphics/button.h"
@@ -128,6 +129,13 @@ static void draw_foreground(void)
                 FONT_NORMAL_WHITE, 0);
         }
     }
+
+    int tribute = 0;
+    for (int i = 0; i < campaign_provinces_count_active(); i++) {
+        tribute += campaign_provinces_tribute_per_delivery(campaign_provinces_get_active(i));
+    }
+    int width = text_draw(translation_for(TR_IMPERIUM_REALM_TRIBUTE), COLUMN_NAME, 370, FONT_NORMAL_WHITE, 0);
+    text_draw_number(tribute, '@', " Dn", COLUMN_NAME + width, 370, FONT_NORMAL_WHITE, 0);
 
     const generic_button *found = &buttons[BUTTON_FOUND - 1];
     button_border_draw(found->x, found->y, found->width, found->height, data.focus_button_id == BUTTON_FOUND);
