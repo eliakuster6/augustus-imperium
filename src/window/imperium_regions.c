@@ -21,7 +21,7 @@
 #include "window/plain_message_dialog.h"
 #include "window/popup_dialog.h"
 
-#define ROW_HEIGHT 24
+#define ROW_HEIGHT 22
 #define TABLE_Y 112
 #define ROW_X 52
 #define ROW_WIDTH 536
@@ -56,7 +56,7 @@ static void init_buttons(void)
     }
     generic_button *back = &buttons[BUTTON_BACK - 1];
     back->x = 256;
-    back->y = 412;
+    back->y = 436;
     back->width = 128;
     back->height = 20;
     back->left_click_handler = button_back;
@@ -85,7 +85,7 @@ static void draw_foreground(void)
     text_draw_centered(translation_for(TR_IMPERIUM_REGIONS_TITLE), 48, 30, 544, FONT_LARGE_BLACK, 0);
     text_draw_multiline(translation_for(TR_IMPERIUM_REGIONS_COST), 56, 62, 528, 0, FONT_NORMAL_BLACK, 0);
 
-    inner_panel_draw(48, 88, 34, 20);
+    inner_panel_draw(48, 88, 34, 19);
     for (int i = 0; i < IMPERIUM_REGION_MAX; i++) {
         imperium_region region = i;
         imperium_terrain_type terrain = imperium_region_terrain(region);
@@ -103,6 +103,16 @@ static void draw_foreground(void)
         } else {
             draw_resources(terrain, COLUMN_RESOURCES, y);
         }
+    }
+
+    // advantages and disadvantages of the region under the mouse
+    unsigned int focus = data.focus_button_id;
+    if (focus >= 1 && focus <= IMPERIUM_REGION_MAX) {
+        imperium_terrain_type terrain = imperium_region_terrain(focus - 1);
+        text_draw_multiline(translation_for(imperium_terrain_description(terrain)), 56, 396, 528, 0,
+            FONT_NORMAL_BLACK, 0);
+    } else {
+        text_draw_multiline(translation_for(TR_IMPERIUM_REGIONS_HINT), 56, 396, 528, 0, FONT_NORMAL_BLACK, 0);
     }
 
     const generic_button *back = &buttons[BUTTON_BACK - 1];

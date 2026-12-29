@@ -41,4 +41,34 @@ translation_key imperium_terrain_name(imperium_terrain_type type);
  */
 int imperium_terrain_can_produce(imperium_terrain_type type, resource_type resource);
 
+/**
+ * Production bonus (positive) or malus (negative) in percent for a raw material or food on this terrain.
+ */
+int imperium_terrain_production_bonus(imperium_terrain_type type, resource_type resource);
+
+/**
+ * Change of the attack strength on outposts of this terrain, in percent.
+ */
+int imperium_terrain_attack_size_bonus(imperium_terrain_type type);
+
+/**
+ * Change of the time between attacks on outposts of this terrain, in percent.
+ */
+int imperium_terrain_attack_interval_bonus(imperium_terrain_type type);
+
+/**
+ * Translated short text with the advantages and disadvantages of the terrain.
+ */
+translation_key imperium_terrain_description(imperium_terrain_type type);
+
+/**
+ * Remembers the terrain of the current city (saved with the game in a hidden scenario variable).
+ */
+void imperium_terrain_set_current(imperium_terrain_type type);
+
+/**
+ * Terrain of the current city, or -1 when the city is not on a generated map.
+ */
+int imperium_terrain_get_current(void);
+
 #endif // GAME_IMPERIUM_TERRAIN_TYPE_H
