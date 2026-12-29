@@ -1,0 +1,115 @@
+# Imperium-Kampagne (offene Reichs-Kampagne)
+
+Neuer Spielmodus **neben** der bestehenden Kampagne: Start in Rom, Rom beliebig ausbauen,
+Aussenposten auf zufällig erzeugten Karten gründen, gegen Feinde sichern, dann weiter ausbauen.
+Jedes Gelände hat eigene Vor- und Nachteile. Kein Endziel (Sandbox). Später erweiterbar um
+Feldzüge gegen grosse Reiche (z. B. Perser) – nicht Teil dieses Plans.
+
+## Ausgangslage (aus dem Code)
+
+- Engine simuliert genau **eine** Stadt pro Karte. Mehrere Städte = mehrere Spielstände.
+- Leere Karte erzeugen: `create_blank_map()` in `src/game/file_editor.c` (nutzt `scenario_editor_create`).
+- Szenario aus Speicher starten: `game_file_start_scenario_from_buffer()` (`src/game/file.c`).
+- Ohne Siegziel spielen: `scenario.is_open_play` (`src/scenario/data.h`).
+- Invasionen zur Laufzeit: `scenario_invasion_start_from_action()` (`src/scenario/invasion.h`).
+- Abstrakte Städte gibt es schon: `src/game/campaign/provinces.c` (Tribut, Waren, Veteranen, Krisen, XML im Config-Ordner).
+- Klimazonen (zentral, Norden, Wüste): `scenario_property_climate()`.
+- Rohstoffe hängen am Gelände (Holz: Bäume, Eisen/Marmor: Felsen, Ton: Wasser, Fisch: Fischgründe).
+- Lokal kein Compiler: Build-Verifikation nur über CI (Windows MinGW x64 + macOS), Spieltest durch Elia.
+
+## Phasen
+
+### Phase 1: Zufallskarten-Generator (höchstes Risiko zuerst)
+Verified when: CI grün (Win + Mac); Elia startet über einen Testeintrag eine Zufallskarte je Geländetyp,
+sie ist spielbar (Einwanderer kommen an, Handelswege, Rohstoffe passen zum Gelände).
+Files to touch: `src/map/generator.c/.h` (neu), `CMakeLists.txt`, `src/game/file_editor.c` (blank-map-Teil wiederverwendbar machen), `src/window/new_career.c` oder Hauptmenü (Testeintrag)
+
+#### Step 1.1: Geländeerzeugung mit Seed (Size: M)
+- Value-Noise-Höhen-/Feuchtekarte → Wasser, Ufer, Wiese, Bäume, Felsen, Erhebungen, Sumpf; Parameter pro Geländetyp.
+- Gleicher Seed = gleiche Karte (reproduzierbar, nur `core/random`-unabhängiger eigener PRNG).
+- Danach alle `map_tiles_update_all_*` wie im Editor, damit die Grafik stimmt.
+- Verification: CI-Build; Testkarten visuell durch Elia.
+- Blocked by: none
+
+#### Step 1.2: Spielpunkte platzieren (Size: S)
+- Ein-/Ausgang am Kartenrand mit begehbarer Verbindung, Flussein-/-ausgang wenn Fluss, 4–8 Invasionspunkte am Rand, Fischgründe im Wasser, Herden auf Wiese.
+- Prüfung, dass Ein- und Ausgang verbunden sind (Routing), sonst neu würfeln.
+- Blocked by: 1.1
+
+#### Step 1.3: Testeintrag „Zufallskarte“ (Size: S)
+- Menüpunkt startet eine Zufallskarte (Geländetyp wählbar) als offenes Spiel. Wird in Phase 2 durch den Imperium-Modus ersetzt.
+- Blocked by: 1.2
+
+### Phase 2: Imperium-Modus – Rom
+Verified when: Hauptmenü → „Imperium“ → Neues Reich startet Rom; speichern/fortsetzen funktioniert auf Win und Mac.
+Files to touch: `src/game/imperium/empire_state.c/.h` (neu), `src/window/imperium_menu.c` (neu), `src/window/main_menu.c`, `src/core/dir.h`/`dir.c` (Ordner `imperium/`), Übersetzungen EN/DE
+
+#### Step 2.1: Reichsstatus speichern (Size: M)
+- `imperium/<Reichsname>/reich.xml`: Städte (Name, Region, Gelände, Seed, Status, Zusammenfassung wie Provinz), gemeinsames Datum.
+- Pro Stadt ein Spielstand `imperium/<Reichsname>/<stadt>.svx`; Spielstandformat bleibt unverändert.
+- Blocked by: 1.3
+
+#### Step 2.2: Menü und Start Rom (Size: S)
+- „Imperium“ im Hauptmenü: Neues Reich / Fortsetzen. Rom = grosse Karte, Gelände Fluss/Ebene, offenes Spiel, Startgeld.
+- Blocked by: 2.1
+
+### Phase 3: Aussenposten
+Verified when: Aus Rom einen Aussenposten gründen, hin und her wechseln, inaktive Stadt liefert und kann bedroht werden, Befriedung schaltet den Ausbau frei.
+Files to touch: `src/window/imperium_map.c` (neu), `src/game/imperium/outpost.c/.h` (neu), `src/game/campaign/provinces.c` (Logik für Imperium nutzbar machen), `src/game/tick.c`, Übersetzungen
+
+#### Step 3.1: Regionen und Gründung (Size: M)
+- Reichskarte mit festen Regionen (je mit Geländetyp); Gründung kostet Gold + Siedler aus der Herkunftsstadt.
+- Blocked by: 2.2
+
+#### Step 3.2: Stadt wechseln + abstrakte Simulation (Size: M)
+- Wechsel = aktuelle Stadt speichern und zusammenfassen, Ziel laden; vergangene Zeit wird für inaktive Städte abstrakt nachgerechnet (Lieferungen, Krisen, Wachstum).
+- Blocked by: 3.1
+
+#### Step 3.3: Feinde und Befriedung (Size: M)
+- Unbefriedete Aussenposten: regelmässige Invasionen, Bevölkerungsdeckel, Grossbauten gesperrt. Befriedungsbedingung (siehe Entscheide) schaltet frei.
+- Blocked by: 3.2
+
+### Phase 4: Gelände mit Vor- und Nachteilen
+Verified when: Jeder Geländetyp spielt sich spürbar anders; Übersicht im Reichsfenster zeigt Boni/Mali.
+Files to touch: `src/game/imperium/terrain_type.c/.h` (neu), Produktions-/Handels-/Invasionscode an den passenden Stellen, Übersetzungen
+
+#### Step 4.1: Geländetabelle (Size: S) – Rohstoffe, Klima, Erlaubtes, Invasionshäufigkeit
+#### Step 4.2: Modifikatoren anwenden (Size: M) – Erträge, Handel, Feinde
+
+## Decision log
+| Decision | Chosen option | Why |
+| --- | --- | --- |
+| Karten für Aussenposten | Zufällig erzeugt | Wunsch Elia: unendlich viele Orte |
+| Endziel | Keins (offenes Spiel) | Wunsch Elia; Feldzüge später |
+| Verhältnis zur alten Kampagne | Eigener Modus daneben | Wunsch Elia |
+| Inaktive Städte | Laufen abstrakt weiter | Wunsch Elia; Engine kann nur eine Stadt simulieren |
+| Spielstandformat | Unverändert, Meta-Daten in XML | Kompatibilität, kein Save-Bruch |
+| Geländetypen | Ebene, Fluss, Küste, Insel, Wald, Gebirge, Wüste, Steppe | Wunsch Elia |
+| Gemeinsamer Kalender | Ja, inaktive Städte werden für die vergangene Zeit abstrakt nachgerechnet | Empfehlung angenommen |
+| Reichskarte | Feste Regionen mit festem Geländetyp, Karte bei Gründung zufällig | Empfehlung angenommen |
+| Gründungskosten | 2000 Dn + 100 Siedler aus der gründenden Stadt | Empfehlung angenommen |
+| Vor Befriedung | Max. 800 Einwohner, Grossbauten gesperrt, ca. jährlich Invasion | Empfehlung angenommen |
+| Befriedung | Mind. 1 Fort und 3 Jahre ohne Plünderung | Empfehlung angenommen |
+| Verlust | Aussenposten geht nie ganz verloren, nur Plünderung (−40 %) | Empfehlung angenommen |
+| Lieferungen | Inaktive Städte liefern an die gerade gespielte Stadt | Empfehlung angenommen |
+| Kartengrösse | Rom 160×160, Aussenposten 100×100 | Empfehlung angenommen |
+| Testen | Build via CI (Win + Mac), lokal Syntax-Check mit `zig cc` und Generator-Test, Spieltest durch Elia | Kein lokaler Voll-Build möglich |
+| Generator ohne Editor-Grafik | Leere Karte via `game_file_editor_create_blank_map`, Grafik via `map_tiles_update_all`, Ablage als `.mapx`, Start über normalen Szenario-Lader | Keine Abhängigkeit von den Editor-Dateien des Originalspiels |
+| Gebirge ohne Höhenstufen | Berge als Felsrücken, keine Erhebungen/Rampen in Phase 1 | Rampen-Logik riskant; später möglich |
+
+## Not yet specified
+- Phase 4: genaue Zahlen pro Geländetyp – werden nach Spieltests von Phase 3 abgestimmt. Eine erste Rohstofftabelle liegt seit Phase 1 in `src/game/imperium/terrain_type.c`.
+- Phase 2: Wo liegen die Imperium-Karten? Der Szenario-Lader liest nur aus dem Szenario-Ordner; Phase 1 legt `imperium_random_map.mapx` dort ab. Phase 2 klärt, ob Laden aus `imperium/<Reich>/` über `game_file_start_scenario_from_buffer` geht.
+- Später: Feldzüge gegen Grossreiche (Perser) – Nebel, eigener Plan.
+
+## Always / Never
+- Always: Windows und Mac gleich; Texte EN + DE; alte Kampagne und alte Spielstände funktionieren weiter; ein PR pro Phase, Merge erst bei grüner CI.
+- Never: zusätzliche CI-Plattformen; mehrere Städte gleichzeitig voll simulieren; Feldzüge gegen Grossreiche in diesem Plan.
+
+## Progress
+| Phase | Status |
+| --- | --- |
+| 1 Zufallskarten | PR offen, wartet auf CI + Spieltest |
+| 2 Rom | offen |
+| 3 Aussenposten | offen |
+| 4 Gelände | offen |
