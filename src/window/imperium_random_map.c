@@ -104,7 +104,7 @@ static void handle_input(const mouse *m, const hotkeys *h)
 static void button_terrain(const generic_button *button)
 {
     uint32_t seed = (uint32_t) time(0);
-    if (!imperium_random_map_start(button->parameter1, data.size, seed)) {
+    if (!imperium_random_map_start(button->parameter1, data.size, seed, IMPERIUM_START_YEAR)) {
         window_main_menu_show(1);
         window_plain_message_dialog_show(TR_IMPERIUM_RANDOM_MAP_TITLE, TR_IMPERIUM_RANDOM_MAP_FAILED, 0);
         return;
