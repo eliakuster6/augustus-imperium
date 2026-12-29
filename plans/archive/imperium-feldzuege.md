@@ -25,3 +25,20 @@ Approved by the user ("alles ja"), 2026-12-29.
   window paging, counterattacks, EN/DE texts.
 - State lives in hidden scenario variables (`imperium_war*`), so the save format is unchanged.
 - A campaign only advances while its camp is played. Inactive cities run abstractly, as before.
+
+## Execution record
+- PR #15 (hotfix): `outpost.c` was missing from `CMakeLists.txt` since PR #13. Windows had been failing at link time.
+- PR #16: campaigns implemented as designed, merged 2026-12-29 with Windows green. The user agreed to merge
+  without macOS because the macOS job kept getting cancelled without ever getting a runner.
+- Follow-up: saved games are aligned with the realm file on load (`imperium_war_sync_with_realm`), so loading
+  an older save of a camp cannot restart a lost or won campaign next to another one.
+
+## Playtest checklist
+1. Without a pacified city, "Feldzüge" refuses with a clear message.
+2. Start Armenien from Rome: 5000 Dn and 200 settlers are taken, the camp has a mountain map with Seleucid enemies.
+3. The realm window shows "Feldzug: Welle 1 von 3 kommt in N Monaten".
+4. The waves come after 12 months, then 8 months after each repelled wave, and grow stronger.
+5. After the 3rd wave: "Provinz erobert", +3000 Dn, the camp is pacified, Mesopotamien is open.
+6. Leave enemies in the camp for 7 months: "Feldzug verloren", the province shows "Gescheitert, erneut".
+7. While a campaign runs, raids on other cities name the empire.
+8. With more than 13 cities, the realm window pages with < and >.
