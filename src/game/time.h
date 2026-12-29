@@ -64,6 +64,12 @@ int game_time_advance_month(void);
  */
 void game_time_advance_year(void);
 
+/**
+ * Moves the calendar forward to the start of the given month. Does nothing if the date lies in the past.
+ * Used by the Imperium campaign when a city catches up with the realm's date.
+ */
+void game_time_set_date_forward(int year, int month);
+
 int game_time_total_months(void);
 int game_time_total_years(void);
 

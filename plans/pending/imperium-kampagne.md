@@ -103,6 +103,9 @@ Files to touch: `src/game/imperium/terrain_type.c/.h` (neu), Produktions-/Handel
 | Max. Städte | Rom + 12 Regionen = 13 | Passt ohne Scrollen ins Reich-Fenster |
 | Gründen = Wechseln | Gründung speichert die Heimatstadt und startet sofort den Außenposten; Wechseln kam deshalb schon in 3.1 | Ohne Rückweg wäre die Gründung eine Einbahnstraße |
 | Mindestbevölkerung zum Gründen | 200 (damit 100 Siedler gehen können) | Stadt soll nicht leergeräumt werden |
+| Inaktive Städte | Werden zu „Provinzen“ der gespielten Stadt und nutzen die bestehende Provinz-Logik (Tribut Einw./40, 25 % Waren, Veteranen, Krisen) | Bewährter Code, keine Doppelung |
+| Kalender-Abgleich | Beim Laden einer Reich-Stadt (Wechseln, Fortsetzen, Laden-Dialog) rückt ihre Zeit auf das Reichsdatum vor; Reichsdatum = neuestes je erreichtes Datum | Ein Hook in `game_file_load_saved_game` deckt alle Wege ab |
+| Wachstum inaktiver Städte | Nur über Krisen (+10 % / −40 %), kein automatisches Wachstum | Einfach; Ausbau einer Stadt passiert, wenn man sie spielt |
 | Gebirge ohne Höhenstufen | Berge als Felsrücken, keine Erhebungen/Rampen in Phase 1 | Rampen-Logik riskant; später möglich |
 
 ## Not yet specified
@@ -120,5 +123,5 @@ Files to touch: `src/game/imperium/terrain_type.c/.h` (neu), Produktions-/Handel
 | --- | --- |
 | 1 Zufallskarten | gemergt (PR #9), Spieltest offen |
 | 2 Rom | gemergt (PR #10) |
-| 3 Aussenposten | 3.1 Gründen + Wechseln: PR offen; 3.2 Zeit/Lieferungen, 3.3 Feinde/Befriedung offen |
+| 3 Aussenposten | 3.1 gemergt (PR #11); 3.2 Kalender + Lieferungen: PR offen; 3.3 Feinde/Befriedung offen |
 | 4 Gelände | offen |

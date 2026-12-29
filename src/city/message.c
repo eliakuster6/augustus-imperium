@@ -382,6 +382,7 @@ message_advisor city_message_get_advisor(city_message_type message_type)
         case MESSAGE_GOVERNOR_RANK_CHANGE:
         case MESSAGE_IMPERIAL_DECISION:
         case MESSAGE_IMPERIUM_PROVINCE_DELIVERY:
+        case MESSAGE_IMPERIUM_REALM_DELIVERY:
         case MESSAGE_IMPERIUM_PROVINCE_CRISIS:
         case MESSAGE_IMPERIUM_PROVINCE_SAVED:
         case MESSAGE_IMPERIUM_PROVINCE_PLUNDERED:

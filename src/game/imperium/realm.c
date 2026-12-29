@@ -12,6 +12,7 @@
 #include "figure/formation.h"
 #include "game/file.h"
 #include "game/file_io.h"
+#include "game/resource.h"
 #include "game/time.h"
 #include "platform/file_manager.h"
 #include "scenario/custom_variable.h"
@@ -38,6 +39,7 @@ static struct {
         int next_realm;
     } index;
     imperium_city *parsing_city;
+    campaign_province provinces[IMPERIUM_MAX_CITIES];
 } data;
 
 // --- paths ---
@@ -236,9 +238,26 @@ static int xml_start_city(void)
     return 1;
 }
 
+static int xml_start_produces(void)
+{
+    if (!data.parsing_city || !xml_parser_has_attribute("resource")) {
+        return 1;
+    }
+    const char *name = xml_parser_get_attribute_string("resource");
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        const char *xml_name = resource_get_data(r)->xml_attr_name;
+        if (xml_name && strcmp(xml_name, name) == 0) {
+            data.parsing_city->production[r] = xml_parser_get_attribute_int("per_month");
+            break;
+        }
+    }
+    return 1;
+}
+
 static const xml_parser_element REALM_ELEMENTS[] = {
     { "realm", xml_start_realm },
-    { "city", xml_start_city, 0, "realm" }
+    { "city", xml_start_city, 0, "realm" },
+    { "produces", xml_start_produces, 0, "city" }
 };
 
 static int load_realm(int realm_id)
@@ -248,7 +267,7 @@ static int load_realm(int realm_id)
     }
     memset(&data.realm, 0, sizeof(data.realm));
     data.loaded_realm_id = 0;
-    if (realm_id <= 0 || !parse_file(realm_path(realm_id, REALM_FILE), REALM_ELEMENTS, 2)) {
+    if (realm_id <= 0 || !parse_file(realm_path(realm_id, REALM_FILE), REALM_ELEMENTS, 3)) {
         log_error("Imperium: unable to read realm", 0, realm_id);
         return 0;
     }
@@ -260,7 +279,7 @@ static int load_realm(int realm_id)
 static int save_realm(void)
 {
     const imperium_realm *realm = &data.realm;
-    uint8_t buf_data[1024 + IMPERIUM_MAX_CITIES * 512];
+    uint8_t buf_data[1024 + IMPERIUM_MAX_CITIES * (512 + RESOURCE_MAX * 64)];
     buffer buf;
     buffer_init(&buf, buf_data, sizeof(buf_data));
     xml_exporter_init(&buf, "imperium_realm");
@@ -283,6 +302,15 @@ static int save_realm(void)
         xml_exporter_add_attribute_int("founded", city->founded_year);
         xml_exporter_add_attribute_int("population", city->population);
         xml_exporter_add_attribute_int("soldiers", city->soldiers);
+        for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+            const char *xml_name = resource_get_data(r)->xml_attr_name;
+            if (city->production[r] > 0 && xml_name) {
+                xml_exporter_new_element("produces");
+                xml_exporter_add_attribute_text("resource", xml_name);
+                xml_exporter_add_attribute_int("per_month", city->production[r]);
+                xml_exporter_close_element();
+            }
+        }
         xml_exporter_close_element();
     }
     xml_exporter_close_element();
@@ -402,9 +430,15 @@ int imperium_realm_save_current_city(void)
     }
     city->population = city_population();
     city->soldiers = formation_legion_count_alive_soldiers_by_type(FIGURE_FORT_STANDARD);
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        city->production[r] = campaign_provinces_monthly_production(r);
+    }
     data.realm.current_city = city_id;
-    data.realm.year = game_time_year();
-    data.realm.month = game_time_month();
+    // the realm's date is the newest date any of its cities has reached
+    if (game_time_year() * 12 + game_time_month() > data.realm.year * 12 + data.realm.month) {
+        data.realm.year = game_time_year();
+        data.realm.month = game_time_month();
+    }
 
     if (!game_file_io_write_saved_game(city_save_path(data.realm.id, city_id))) {
         log_error("Imperium: unable to save the city", 0, city_id);
@@ -524,4 +558,68 @@ int imperium_realm_switch_to_city(int city_id)
     data.realm.current_city = city_id;
     save_realm();
     return 1;
+}
+
+void imperium_realm_on_game_loaded(void)
+{
+    if (!imperium_realm_get_current()) {
+        return;
+    }
+    // the other cities lived on while this one was not played: catch up with the realm's date
+    game_time_set_date_forward(data.realm.year, data.realm.month);
+    int city_id = get_variable(CITY_VARIABLE);
+    if (find_city(city_id) && data.realm.current_city != city_id) {
+        data.realm.current_city = city_id;
+        save_realm();
+    }
+}
+
+int imperium_realm_province_count(void)
+{
+    if (!imperium_realm_get_current()) {
+        return 0;
+    }
+    return data.realm.num_cities > 0 ? data.realm.num_cities - 1 : 0;
+}
+
+const campaign_province *imperium_realm_province_get(int index)
+{
+    if (!imperium_realm_get_current() || index < 0) {
+        return 0;
+    }
+    int current = get_variable(CITY_VARIABLE);
+    for (int i = 0; i < data.realm.num_cities; i++) {
+        const imperium_city *city = &data.realm.cities[i];
+        if (city->id == current) {
+            continue;
+        }
+        if (index-- == 0) {
+            campaign_province *province = &data.provinces[i];
+            memset(province, 0, sizeof(campaign_province));
+            province->scenario_id = city->id;
+            snprintf(province->name, PROVINCE_NAME_MAX, "%s", city->name);
+            province->population = city->population;
+            province->soldiers = city->soldiers;
+            memcpy(province->production, city->production, sizeof(province->production));
+            return province;
+        }
+    }
+    return 0;
+}
+
+void imperium_realm_change_province(int city_id, int percent)
+{
+    if (!imperium_realm_get_current() || city_id == get_variable(CITY_VARIABLE)) {
+        return;
+    }
+    imperium_city *city = find_city(city_id);
+    if (!city) {
+        return;
+    }
+    city->population = city->population * (100 + percent) / 100;
+    city->soldiers = city->soldiers * (100 + percent) / 100;
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        city->production[r] = city->production[r] * (100 + percent) / 100;
+    }
+    save_realm();
 }
