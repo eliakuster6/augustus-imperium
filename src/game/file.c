@@ -477,6 +477,7 @@ int game_file_load_saved_game(const char *filename)
     check_backward_compatibility();
     initialize_saved_game();
     building_storage_reset_building_ids();
+    imperium_realm_on_game_loaded();
 
     sound_music_update(1);
     return 1;

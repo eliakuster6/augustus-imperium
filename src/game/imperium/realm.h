@@ -15,6 +15,7 @@
  * city id). The save format itself does not change.
  */
 
+#include "game/campaign/provinces.h"
 #include "game/imperium/random_map.h"
 #include "game/imperium/region.h"
 #include "game/imperium/terrain_type.h"
@@ -53,6 +54,7 @@ typedef struct {
     int founded_year;
     int population;
     int soldiers;
+    int production[RESOURCE_MAX]; /**< Average production per month, in hundredths of a cart load */
 } imperium_city;
 
 typedef struct {
@@ -125,6 +127,28 @@ int imperium_realm_switch_to_city(int city_id);
  * @return 1 on success
  */
 int imperium_realm_save_current_city(void);
+
+/**
+ * Called after a saved game was loaded: a city of a realm catches up with the realm's date.
+ */
+void imperium_realm_on_game_loaded(void);
+
+/**
+ * Number of the realm's cities that are not played right now. They act as provinces of the
+ * current city: they send tribute, goods and veterans and can be threatened by barbarians.
+ */
+int imperium_realm_province_count(void);
+
+/**
+ * The n-th city that is not played right now, as a province (scenario_id is the city id), or 0.
+ */
+const campaign_province *imperium_realm_province_get(int index);
+
+/**
+ * Grows (positive percent) or shrinks (negative percent) a city that is not played right now.
+ * @param city_id City id (scenario_id of the province)
+ */
+void imperium_realm_change_province(int city_id, int percent);
 
 /**
  * Called after the player saved the game anywhere: keeps the realm's own copy up to date.
