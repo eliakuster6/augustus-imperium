@@ -48,7 +48,14 @@ int imperium_outpost_has_fort(void);
 int imperium_outpost_population_cap(int cap);
 
 /**
- * Monthly update: attacks, plunder and pacification.
+ * Pacifies the current city: unlocks the large buildings, ends the attacks and marks it as pacified
+ * in the realm.
+ * @param post_message Whether to tell the player
+ */
+void imperium_outpost_pacify(int post_message);
+
+/**
+ * Monthly update: attacks, plunder and pacification, or the waves of a campaign in a war camp.
  */
 void imperium_outpost_update_monthly(void);
 

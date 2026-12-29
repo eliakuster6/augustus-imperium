@@ -30,12 +30,12 @@
 #define COLUMN_RESOURCES 290
 #define CONFIRM_TEXT_MAX 300
 
-#define BUTTON_BACK (IMPERIUM_REGION_MAX + 1)
+#define BUTTON_BACK (IMPERIUM_REGION_FREE_MAX + 1)
 
 static void button_region(const generic_button *button);
 static void button_back(const generic_button *button);
 
-static generic_button buttons[IMPERIUM_REGION_MAX + 1];
+static generic_button buttons[IMPERIUM_REGION_FREE_MAX + 1];
 
 static struct {
     unsigned int focus_button_id;
@@ -45,7 +45,7 @@ static struct {
 
 static void init_buttons(void)
 {
-    for (int i = 0; i < IMPERIUM_REGION_MAX; i++) {
+    for (int i = 0; i < IMPERIUM_REGION_FREE_MAX; i++) {
         generic_button *b = &buttons[i];
         b->x = ROW_X;
         b->y = TABLE_Y + i * ROW_HEIGHT - 4;
@@ -86,7 +86,7 @@ static void draw_foreground(void)
     text_draw_multiline(translation_for(TR_IMPERIUM_REGIONS_COST), 56, 62, 528, 0, FONT_NORMAL_BLACK, 0);
 
     inner_panel_draw(48, 88, 34, 19);
-    for (int i = 0; i < IMPERIUM_REGION_MAX; i++) {
+    for (int i = 0; i < IMPERIUM_REGION_FREE_MAX; i++) {
         imperium_region region = i;
         imperium_terrain_type terrain = imperium_region_terrain(region);
         int y = TABLE_Y + i * ROW_HEIGHT;
@@ -107,7 +107,7 @@ static void draw_foreground(void)
 
     // advantages and disadvantages of the region under the mouse
     unsigned int focus = data.focus_button_id;
-    if (focus >= 1 && focus <= IMPERIUM_REGION_MAX) {
+    if (focus >= 1 && focus <= IMPERIUM_REGION_FREE_MAX) {
         imperium_terrain_type terrain = imperium_region_terrain(focus - 1);
         text_draw_multiline(translation_for(imperium_terrain_description(terrain)), 56, 396, 528, 0,
             FONT_NORMAL_BLACK, 0);
@@ -124,7 +124,7 @@ static void draw_foreground(void)
 
 static void handle_input(const mouse *m, const hotkeys *h)
 {
-    if (generic_buttons_handle_mouse(mouse_in_dialog(m), 0, 0, buttons, IMPERIUM_REGION_MAX + 1,
+    if (generic_buttons_handle_mouse(mouse_in_dialog(m), 0, 0, buttons, IMPERIUM_REGION_FREE_MAX + 1,
         &data.focus_button_id)) {
         return;
     }
