@@ -13,6 +13,7 @@
 #include "map/grid.h"
 #include "map/terrain.h"
 #include "map/tiles.h"
+#include "platform/file_manager.h"
 #include "scenario/editor.h"
 #include "scenario/editor_map.h"
 #include "scenario/property.h"
@@ -109,7 +110,10 @@ int imperium_random_map_start(imperium_terrain_type type, imperium_map_size size
     scenario_set_name(string_from_ascii(RANDOM_MAP_NAME));
     scenario_set_custom(2);
     scenario_set_player_name(lang_get_string(9, 5));
-    if (!game_file_start_scenario_by_name(string_from_ascii(RANDOM_MAP_NAME))) {
+    int started = game_file_start_scenario_by_name(string_from_ascii(RANDOM_MAP_NAME));
+    // the map file is only needed to start the scenario
+    platform_file_manager_remove_file(dir_append_location(RANDOM_MAP_FILE, PATH_LOCATION_SCENARIO));
+    if (!started) {
         log_error("Imperium: unable to start the random map", 0, 0);
         return 0;
     }
