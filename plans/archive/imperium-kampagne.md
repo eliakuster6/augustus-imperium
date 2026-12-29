@@ -125,7 +125,43 @@ Files to touch: `src/game/imperium/terrain_type.c/.h` (neu), Produktions-/Handel
 ## Progress
 | Phase | Status |
 | --- | --- |
-| 1 Zufallskarten | gemergt (PR #9), Spieltest offen |
+| 1 Zufallskarten | gemergt (PR #9) |
 | 2 Rom | gemergt (PR #10) |
-| 3 Aussenposten | 3.1 gemergt (PR #11); 3.2 gemergt (PR #12); 3.3 PR #13 |
-| 4 Gelände | PR offen |
+| 3 Aussenposten | gemergt (PR #11, #12, #13) |
+| 4 Gelände | PR #14 |
+
+## Ausführungsprotokoll (2026-12-29)
+
+**Ausgeliefert**
+- PR #9 Zufallskarten-Generator (8 Gelände), Testfenster „Zufallskarte“.
+- PR #10 Reich mit Rom, Imperium-Menü, Speichern pro Stadt unter `<Spielstände>/imperium/realm<N>/`.
+- PR #11 12 Regionen, Reich-Fenster (Imperialer Berater → „Reich“), Außenposten gründen, Städte wechseln.
+- PR #12 Gemeinsamer Kalender, inaktive Städte als Provinzen (Tribut, Waren, Veteranen, Krisen).
+- PR #13 Angriffe, Einwohnergrenze 800, gesperrte Großbauten, Befriedung.
+- PR #14 Gelände-Effekte (Produktion, Angriffe), Vor-/Nachteile im Regionen-Fenster.
+
+**Abweichungen vom Plan**
+- Wechseln kam schon in 3.1 (Gründen landet im neuen Außenposten).
+- „Plünderung“ neu definiert: Feinde > 3 Monate am Stück in der Stadt.
+- Höchstens 13 Städte (Rom + 12 Regionen).
+- „Fortsetzen“ lädt nur das zuletzt gespielte Reich (keine Reich-Auswahl).
+- Gebirge ohne Höhenstufen, nur Felsen.
+
+**Verifikation**
+- Jede Phase: alle geänderten Dateien lokal mit `zig cc -Wall -Wextra -Wpedantic` warnungsfrei; CI Windows MinGW x64 + macOS grün vor jedem Merge.
+- Generator: 320 Karten (8 × 40 Seeds) mit gültigem Ein-/Ausgang und erreichbaren Invasionspunkten.
+- Kein Spieltest (Wunsch Elia: später).
+
+**Spieltest-Liste (offen)**
+1. Hauptmenü → Imperium → Neues Reich: Rom startet, Einwanderer kommen über eine Straße zum Eingang.
+2. Grafik auf jeder Zufallskarte: Wasserränder, Bäume, Sumpf, Insel-Landbrücke.
+3. Spiel speichern, beenden, „Reich fortsetzen“: gleicher Stand.
+4. Imperialer Berater → Reich → Außenposten gründen (2000 Dn, 200+ Einwohner): Außenposten startet im aktuellen Jahr, Rom hat 100 Einwohner weniger.
+5. Zurück nach Rom wechseln: Datum rückt vor, alle 3 Monate „Lieferung aus Ihrem Reich“.
+6. Außenposten: Großbauten gesperrt, max. 800 Einwohner, erster Angriff nach ~18 Monaten mit dem Volk der Region (richtige Grafik?).
+7. Fort bauen, 36 Monate ohne Plünderung → Meldung „Außenposten befriedet“, Großbauten frei.
+8. Produktionsboni spürbar (z. B. Holz im Wald, Eisen im Gebirge).
+
+**Offen für später**
+- Feldzüge gegen Großreiche (z. B. Perser).
+- Reich-Auswahl im Menü, Höhenstufen im Gebirge, Feinabstimmung der Werte nach Spieltest.
