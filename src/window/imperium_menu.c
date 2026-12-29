@@ -1,0 +1,134 @@
+#include "imperium_menu.h"
+
+#include "core/image_group.h"
+#include "game/imperium/realm.h"
+#include "graphics/button.h"
+#include "graphics/generic_button.h"
+#include "graphics/graphics.h"
+#include "graphics/image.h"
+#include "graphics/panel.h"
+#include "graphics/text.h"
+#include "graphics/window.h"
+#include "input/input.h"
+#include "sound/music.h"
+#include "translation/translation.h"
+#include "window/city.h"
+#include "window/imperium_random_map.h"
+#include "window/main_menu.h"
+#include "window/plain_message_dialog.h"
+
+#define PANEL_X 96
+#define PANEL_WIDTH 448
+#define BUTTON_X 160
+#define BUTTON_WIDTH 320
+#define BUTTON_HEIGHT 25
+
+static void button_new_realm(const generic_button *button);
+static void button_continue(const generic_button *button);
+static void button_random_map(const generic_button *button);
+static void button_back(const generic_button *button);
+
+static generic_button buttons[] = {
+    {BUTTON_X, 200, BUTTON_WIDTH, BUTTON_HEIGHT, button_new_realm},
+    {BUTTON_X, 240, BUTTON_WIDTH, BUTTON_HEIGHT, button_continue},
+    {BUTTON_X, 280, BUTTON_WIDTH, BUTTON_HEIGHT, button_random_map},
+    {BUTTON_X, 360, BUTTON_WIDTH, BUTTON_HEIGHT, button_back},
+};
+
+#define NUM_BUTTONS (sizeof(buttons) / sizeof(generic_button))
+
+static struct {
+    unsigned int focus_button_id;
+    int can_continue;
+} data;
+
+static void draw_background(void)
+{
+    image_draw_fullscreen_background(image_group(GROUP_INTERMEZZO_BACKGROUND));
+}
+
+static void draw_button(unsigned int index, translation_key text, int enabled)
+{
+    const generic_button *b = &buttons[index];
+    button_border_draw(b->x, b->y, b->width, b->height, enabled && data.focus_button_id == index + 1);
+    text_draw_centered(translation_for(text), b->x, b->y + 7, b->width,
+        enabled ? FONT_NORMAL_BLACK : FONT_NORMAL_PLAIN, enabled ? 0 : COLOR_FONT_LIGHT_GRAY);
+}
+
+static void draw_foreground(void)
+{
+    graphics_in_dialog();
+
+    outer_panel_draw(PANEL_X, 40, PANEL_WIDTH / BLOCK_SIZE, 24);
+    text_draw_centered(translation_for(TR_IMPERIUM_MAIN_MENU), PANEL_X, 60, PANEL_WIDTH, FONT_LARGE_BLACK, 0);
+    text_draw_multiline(translation_for(TR_IMPERIUM_MENU_DESCRIPTION), PANEL_X + 32, 100, PANEL_WIDTH - 64,
+        0, FONT_NORMAL_BLACK, 0);
+
+    draw_button(0, TR_IMPERIUM_MENU_NEW_REALM, 1);
+    draw_button(1, TR_IMPERIUM_MENU_CONTINUE, data.can_continue);
+    draw_button(2, TR_IMPERIUM_RANDOM_MAP_TITLE, 1);
+    draw_button(3, TR_BUTTON_CANCEL, 1);
+
+    graphics_reset_dialog();
+}
+
+static void handle_input(const mouse *m, const hotkeys *h)
+{
+    if (generic_buttons_handle_mouse(mouse_in_dialog(m), 0, 0, buttons, NUM_BUTTONS, &data.focus_button_id)) {
+        return;
+    }
+    if (input_go_back_requested(m, h)) {
+        window_main_menu_show(0);
+    }
+}
+
+static void show_city(void)
+{
+    sound_music_update(1);
+    window_city_show();
+}
+
+static void button_new_realm(const generic_button *button)
+{
+    if (!imperium_realm_start_new()) {
+        window_main_menu_show(1);
+        window_plain_message_dialog_show(TR_IMPERIUM_MAIN_MENU, TR_IMPERIUM_MENU_NEW_REALM_FAILED, 0);
+        return;
+    }
+    show_city();
+}
+
+static void button_continue(const generic_button *button)
+{
+    if (!data.can_continue) {
+        return;
+    }
+    if (!imperium_realm_continue()) {
+        window_main_menu_show(1);
+        window_plain_message_dialog_show(TR_IMPERIUM_MAIN_MENU, TR_IMPERIUM_MENU_CONTINUE_FAILED, 0);
+        return;
+    }
+    show_city();
+}
+
+static void button_random_map(const generic_button *button)
+{
+    window_imperium_random_map_show();
+}
+
+static void button_back(const generic_button *button)
+{
+    window_main_menu_show(0);
+}
+
+void window_imperium_menu_show(void)
+{
+    data.can_continue = imperium_realm_can_continue();
+    window_type window = {
+        WINDOW_IMPERIUM_MENU,
+        draw_background,
+        draw_foreground,
+        handle_input
+    };
+    window_show(&window);
+}

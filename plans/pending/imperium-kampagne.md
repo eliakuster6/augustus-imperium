@@ -95,11 +95,16 @@ Files to touch: `src/game/imperium/terrain_type.c/.h` (neu), Produktions-/Handel
 | Kartengrösse | Rom 160×160, Aussenposten 100×100 | Empfehlung angenommen |
 | Testen | Build via CI (Win + Mac), lokal Syntax-Check mit `zig cc` und Generator-Test, Spieltest durch Elia | Kein lokaler Voll-Build möglich |
 | Generator ohne Editor-Grafik | Leere Karte via `game_file_editor_create_blank_map`, Grafik via `map_tiles_update_all`, Ablage als `.mapx`, Start über normalen Szenario-Lader | Keine Abhängigkeit von den Editor-Dateien des Originalspiels |
+| Spielmodus ohne Elia-Tests | Phasen werden nach grüner CI gemergt, Spieltest später | Wunsch Elia („mache weiter ohne testen“) |
+| Reich-Markierung im Spielstand | Versteckte Szenario-Variablen `imperium_realm` / `imperium_city` | Spielstandformat bleibt gleich (wie Provinzkrisen) |
+| Reich-Speicherung | Jedes Speichern (auch Autosave) schreibt zusätzlich `city<N>.svx` + `realm.xml` | „Fortsetzen“ hat immer den neuesten Stand |
+| Rom | Gelände Fluss, 160×160, Startgeld 8000 | Tiber; grosse Hauptstadt |
 | Gebirge ohne Höhenstufen | Berge als Felsrücken, keine Erhebungen/Rampen in Phase 1 | Rampen-Logik riskant; später möglich |
 
 ## Not yet specified
 - Phase 4: genaue Zahlen pro Geländetyp – werden nach Spieltests von Phase 3 abgestimmt. Eine erste Rohstofftabelle liegt seit Phase 1 in `src/game/imperium/terrain_type.c`.
-- Phase 2: Wo liegen die Imperium-Karten? Der Szenario-Lader liest nur aus dem Szenario-Ordner; Phase 1 legt `imperium_random_map.mapx` dort ab. Phase 2 klärt, ob Laden aus `imperium/<Reich>/` über `game_file_start_scenario_from_buffer` geht.
+- Phase 2 (geklärt): Die Zufallskarte wird nur kurz als `imperium_random_map.mapx` in den Szenario-Ordner geschrieben, gestartet und sofort wieder gelöscht. Danach lebt jede Stadt nur noch als Spielstand in `<Spielstände>/imperium/realm<N>/city<N>.svx`.
+- Phase 3: Liste mehrerer Reiche im Menü (heute setzt „Fortsetzen“ nur das zuletzt gespielte Reich fort; ältere bleiben auf der Festplatte).
 - Später: Feldzüge gegen Grossreiche (Perser) – Nebel, eigener Plan.
 
 ## Always / Never
@@ -109,7 +114,7 @@ Files to touch: `src/game/imperium/terrain_type.c/.h` (neu), Produktions-/Handel
 ## Progress
 | Phase | Status |
 | --- | --- |
-| 1 Zufallskarten | PR offen, wartet auf CI + Spieltest |
-| 2 Rom | offen |
+| 1 Zufallskarten | gemergt (PR #9), Spieltest offen |
+| 2 Rom | PR offen |
 | 3 Aussenposten | offen |
 | 4 Gelände | offen |

@@ -15,6 +15,7 @@
 #include "sound/music.h"
 #include "translation/translation.h"
 #include "window/city.h"
+#include "window/imperium_menu.h"
 #include "window/main_menu.h"
 #include "window/plain_message_dialog.h"
 
@@ -96,7 +97,7 @@ static void handle_input(const mouse *m, const hotkeys *h)
         return;
     }
     if (input_go_back_requested(m, h)) {
-        window_main_menu_show(0);
+        window_imperium_menu_show();
     }
 }
 
@@ -120,7 +121,7 @@ static void button_size(const generic_button *button)
 
 static void button_back(const generic_button *button)
 {
-    window_main_menu_show(0);
+    window_imperium_menu_show();
 }
 
 void window_imperium_random_map_show(void)

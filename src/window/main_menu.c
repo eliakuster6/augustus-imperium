@@ -23,7 +23,7 @@
 #include "window/config.h"
 #include "window/editor/map.h"
 #include "window/file_dialog.h"
-#include "window/imperium_random_map.h"
+#include "window/imperium_menu.h"
 #include "window/plain_message_dialog.h"
 #include "window/popup_dialog.h"
 #include "window/select_campaign.h"
@@ -148,7 +148,7 @@ static void button_click(const generic_button *button)
     } else if (type == 6) {
         window_popup_dialog_show(POPUP_DIALOG_QUIT, confirm_exit, 1);
     } else if (type == 7) {
-        window_imperium_random_map_show();
+        window_imperium_menu_show();
     }
 }
 

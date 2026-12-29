@@ -40,6 +40,7 @@
 #include "game/cheats.h"
 #include "game/difficulty.h"
 #include "game/file_io.h"
+#include "game/imperium/realm.h"
 #include "game/settings.h"
 #include "game/state.h"
 #include "game/time.h"
@@ -483,7 +484,11 @@ int game_file_load_saved_game(const char *filename)
 
 int game_file_write_saved_game(const char *filename)
 {
-    return game_file_io_write_saved_game(filename);
+    int result = game_file_io_write_saved_game(filename);
+    if (result) {
+        imperium_realm_on_game_saved(filename);
+    }
+    return result;
 }
 
 int game_file_quicksave(void)
