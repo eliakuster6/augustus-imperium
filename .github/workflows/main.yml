@@ -1,6 +1,9 @@
 name: Build Augustus
+# Imperium: the repo is private, so Actions minutes are limited.
+# Only build on pushes to master and on pull requests, and only for Windows x64 and macOS.
 on:
   push:
+    branches: [ "master" ]
     paths-ignore:
       - '**.md'
   pull_request:
@@ -13,45 +16,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Linux Flatpak
-            os: ubuntu-24.04
-            BUILD_TARGET: flatpak
-            DEPLOY: flatpak
-          - name: Linux AppImage
-            os: ubuntu-22.04
-            BUILD_TARGET: appimage
-            DEPLOY: appimage
-          - name: Linux x64
-            os: ubuntu-24.04
-            cache-key: linux-x64
-            SDL_VERSION: 2.32.10
-            SDL_MIXER_VERSION: 2.8.2
-            BUILD_TARGET: linux
-            DEPLOY: linux
-          - name: Linux x64 (old SDL versions)
-            os: ubuntu-22.04
-            cache-key: linux-x64
-            SDL_VERSION: 2.0.0
-            SDL_MIXER_VERSION: 2.0.0
-            BUILD_TARGET: linux
-            DEPLOY: linux
-            SKIP_UPLOAD: true
-          - name: Linux x64 (SDL3)
-            os: ubuntu-24.04
-            cache-key: linux-x64
-            SDL_VERSION: 3.4.8
-            SDL_MIXER_VERSION: 3.2.2
-            BUILD_TARGET: linux
-            DEPLOY: linux
-            SKIP_UPLOAD: true
-          - name: Linux arm64
-            os: ubuntu-24.04-arm
-            cache-key: linux-arm64
-            SDL_VERSION: 2.32.10
-            SDL_MIXER_VERSION: 2.8.2
-            BUILD_TARGET: linux
-            DEPLOY: linux
-            SKIP_UPLOAD: true
           - name: macOS
             os: macos-latest
             cache-key: macos
@@ -59,42 +23,6 @@ jobs:
             SDL_MIXER_VERSION: 2.8.1
             BUILD_TARGET: mac
             DEPLOY: mac
-          - name: iOS
-            os: macos-latest
-            cache-key: ios
-            SDL_VERSION: 2.32.10
-            SDL_MIXER_VERSION: 2.8.2
-            BUILD_TARGET: ios
-            DEPLOY: ios
-          - name: Nintendo Switch
-            os: ubuntu-24.04
-            BUILD_TARGET: switch
-            DEPLOY: switch
-          - name: PS Vita
-            os: ubuntu-22.04
-            BUILD_TARGET: vita
-            DEPLOY: vita
-          - name: Android
-            os: ubuntu-24.04
-            cache-key: android
-            SDL_VERSION: 2.32.10
-            SDL_MIXER_VERSION: 2.8.2
-            BUILD_TARGET: android
-            DEPLOY: android
-          - name: Android SDL3
-            os: ubuntu-24.04
-            cache-key: android
-            SDL_VERSION: 3.4.8
-            SDL_MIXER_VERSION: 3.2.2
-            BUILD_TARGET: android
-            DEPLOY: android
-            SKIP_UPLOAD: true
-          - name: Emscripten
-            os: ubuntu-24.04
-            cache-key: emscripten
-            EMSDK_VERSION: 5.0.6
-            BUILD_TARGET: emscripten
-            DEPLOY: emscripten
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     env:
@@ -155,31 +83,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Windows MinGW x86
-            cache-key: mingw
-            COMPILER: mingw-32
-            SDL_VERSION: 2.32.10
-            SDL_MIXER_VERSION: 2.8.2
           - name: Windows MinGW x64
             cache-key: mingw
             COMPILER: mingw-64
-            SDL_VERSION: 2.32.10
-            SDL_MIXER_VERSION: 2.8.2
-          - name: Windows MinGW x64 (SDL3)
-            cache-key: mingw
-            COMPILER: mingw-64
-            SDL_VERSION: 3.4.8
-            SDL_MIXER_VERSION: 3.2.2
-            SKIP_UPLOAD: true
-          - name: Windows MSVC x64
-            cache-key: msvc
-            COMPILER: msvc
-            SDL_VERSION: 2.32.10
-            SDL_MIXER_VERSION: 2.8.2
-            SKIP_UPLOAD: true
-          - name: Windows MSVC ARM64
-            cache-key: msvc-arm64
-            COMPILER: msvc-arm64
             SDL_VERSION: 2.32.10
             SDL_MIXER_VERSION: 2.8.2
     name: ${{ matrix.name }}
@@ -253,3 +159,57 @@ jobs:
           git clone https://github.com/DiscordHooks/github-actions-discord-webhook.git webhook
           bash webhook/send.sh $JOB_STATUS $WEBHOOK_URL
         shell: bash
+  # Imperium: publish a rolling "latest" release with stable download links (no GitHub login needed)
+  publish-latest:
+    name: Publish latest downloads
+    needs: [build, windows]
+    # run even if unrelated platforms (e.g. iOS) failed; only on pushes to master of this fork
+    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/master' && github.repository == 'eliakuster6/augustus-imperium' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download Windows build
+        uses: actions/download-artifact@v7
+        with:
+          name: Windows MinGW x64
+          path: dl/windows
+      - name: Download macOS build
+        uses: actions/download-artifact@v7
+        with:
+          name: macOS
+          path: dl/mac
+      - name: Prepare files
+        run: |
+          set -e
+          mkdir out
+          cp dl/windows/*.zip out/augustus-imperium-windows-x64.zip
+          cp dl/mac/*.dmg out/augustus-imperium-mac.dmg
+          ls -l out
+      - name: Update "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -e
+          cat > notes.md <<NOTES
+          Automatischer Build von \`${GITHUB_SHA::7}\` (master).
+
+          **Windows:** \`augustus-imperium-windows-x64.zip\` herunterladen, entpacken, \`augustus.exe\` starten.
+
+          **Mac (Intel und Apple Silicon):** \`augustus-imperium-mac.dmg\` öffnen und Augustus in den Ordner „Programme“ ziehen.
+          Die App ist nicht von Apple notarisiert. Beim ersten Start daher **Rechtsklick → Öffnen** wählen
+          (oder unter Systemeinstellungen → Datenschutz & Sicherheit „Dennoch öffnen“ klicken).
+          Falls macOS meldet, die App sei „beschädigt“, einmal im Terminal ausführen:
+          \`xattr -cr /Applications/augustus.app\`
+
+          Die Originaldateien von Caesar 3 werden weiterhin benötigt.
+          NOTES
+          git_sha="$GITHUB_SHA"
+          if gh release view latest >/dev/null 2>&1; then
+            gh release edit latest --title "Augustus Imperium – neueste Version" --notes-file notes.md --prerelease=false --latest
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/latest" -f sha="$git_sha" -F force=true
+          else
+            gh release create latest --target "$git_sha" --title "Augustus Imperium – neueste Version" --notes-file notes.md --latest
+          fi
+          gh release upload latest out/* --clobber
