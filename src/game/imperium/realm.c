@@ -13,6 +13,7 @@
 #include "game/file.h"
 #include "game/file_io.h"
 #include "game/imperium/outpost.h"
+#include "game/imperium/war.h"
 #include "game/resource.h"
 #include "game/time.h"
 #include "platform/file_manager.h"
@@ -280,7 +281,7 @@ static int load_realm(int realm_id)
 static int save_realm(void)
 {
     const imperium_realm *realm = &data.realm;
-    uint8_t buf_data[1024 + IMPERIUM_MAX_CITIES * (512 + RESOURCE_MAX * 64)];
+    static uint8_t buf_data[1024 + IMPERIUM_MAX_CITIES * (512 + RESOURCE_MAX * 64)];
     buffer buf;
     buffer_init(&buf, buf_data, sizeof(buf_data));
     xml_exporter_init(&buf, "imperium_realm");
@@ -474,10 +475,21 @@ int imperium_realm_current_city_id(void)
     return imperium_realm_is_active() ? get_variable(CITY_VARIABLE) : 0;
 }
 
+const imperium_city *imperium_realm_current_city(void)
+{
+    if (!imperium_realm_get_current()) {
+        return 0;
+    }
+    return find_city(get_variable(CITY_VARIABLE));
+}
+
 imperium_found_result imperium_realm_can_found_outpost(imperium_region region)
 {
     if (!imperium_realm_get_current()) {
         return IMPERIUM_FOUND_NOT_IN_REALM;
+    }
+    if (region < 0 || region >= IMPERIUM_REGION_FREE_MAX) {
+        return IMPERIUM_FOUND_NOT_FREE_LAND;
     }
     for (int i = 0; i < data.realm.num_cities; i++) {
         if (data.realm.cities[i].region == (int) region) {
@@ -496,16 +508,13 @@ imperium_found_result imperium_realm_can_found_outpost(imperium_region region)
     return IMPERIUM_FOUND_OK;
 }
 
-int imperium_realm_found_outpost(imperium_region region)
+/** The current city pays and sends settlers, then the new city is founded and started. */
+static int found_city(imperium_region region, int cost, int settlers, imperium_city_status status)
 {
-    if (imperium_realm_can_found_outpost(region) != IMPERIUM_FOUND_OK) {
-        return 0;
-    }
     int home_city = get_variable(CITY_VARIABLE);
 
-    // the founding city pays and sends settlers
-    city_finance_treasury_add(-IMPERIUM_OUTPOST_COST);
-    city_population_remove_for_troop_request(IMPERIUM_OUTPOST_SETTLERS);
+    city_finance_treasury_add(-cost);
+    city_population_remove_for_troop_request(settlers);
     if (!imperium_realm_save_current_city()) {
         return 0;
     }
@@ -525,7 +534,7 @@ int imperium_realm_found_outpost(imperium_region region)
     outpost->terrain = imperium_region_terrain(region);
     outpost->size = IMPERIUM_MAP_SIZE_OUTPOST;
     outpost->seed = (uint32_t) time(0);
-    outpost->status = IMPERIUM_CITY_OUTPOST;
+    outpost->status = status;
     outpost->founded_year = start_year;
 
     int realm_id = data.realm.id;
@@ -539,7 +548,59 @@ int imperium_realm_found_outpost(imperium_region region)
     data.loaded_realm_id = realm_id;
     mark_current_game(realm_id, outpost);
     imperium_outpost_init();
+    if (status == IMPERIUM_CITY_WAR_CAMP) {
+        imperium_war_init();
+    }
     return imperium_realm_save_current_city();
+}
+
+int imperium_realm_found_outpost(imperium_region region)
+{
+    if (imperium_realm_can_found_outpost(region) != IMPERIUM_FOUND_OK) {
+        return 0;
+    }
+    return found_city(region, IMPERIUM_OUTPOST_COST, IMPERIUM_OUTPOST_SETTLERS, IMPERIUM_CITY_OUTPOST);
+}
+
+int imperium_realm_start_war(imperium_region region)
+{
+    if (imperium_war_can_start(region) != IMPERIUM_WAR_START_OK) {
+        return 0;
+    }
+    imperium_city *camp = 0;
+    for (int i = 0; i < data.realm.num_cities; i++) {
+        if (data.realm.cities[i].region == (int) region) {
+            camp = &data.realm.cities[i];
+        }
+    }
+    if (!camp) {
+        return found_city(region, IMPERIUM_WAR_COST, IMPERIUM_WAR_SETTLERS, IMPERIUM_CITY_WAR_CAMP);
+    }
+
+    // a lost campaign left an outpost in the province: it becomes a war camp again
+    int home_city = get_variable(CITY_VARIABLE);
+    city_finance_treasury_add(-IMPERIUM_WAR_COST);
+    city_population_remove_for_troop_request(IMPERIUM_WAR_SETTLERS);
+    if (camp->id == home_city) {
+        camp->status = IMPERIUM_CITY_WAR_CAMP;
+        imperium_war_init();
+        return imperium_realm_save_current_city();
+    }
+    if (!imperium_realm_save_current_city()) {
+        return 0;
+    }
+    // the camp starts its campaign when it is loaded, see imperium_realm_on_game_loaded()
+    camp->status = IMPERIUM_CITY_WAR_CAMP;
+    save_realm();
+    if (!load_city(camp->id)) {
+        camp->status = IMPERIUM_CITY_OUTPOST;
+        save_realm();
+        load_city(home_city);
+        return 0;
+    }
+    data.realm.current_city = camp->id;
+    save_realm();
+    return 1;
 }
 
 int imperium_realm_switch_to_city(int city_id)
@@ -571,7 +632,12 @@ void imperium_realm_on_game_loaded(void)
     // the other cities lived on while this one was not played: catch up with the realm's date
     game_time_set_date_forward(data.realm.year, data.realm.month);
     int city_id = get_variable(CITY_VARIABLE);
-    if (find_city(city_id) && data.realm.current_city != city_id) {
+    const imperium_city *city = find_city(city_id);
+    if (city && city->status == IMPERIUM_CITY_WAR_CAMP && !imperium_war_is_active()) {
+        // a new campaign was started from another city
+        imperium_war_init();
+    }
+    if (city && data.realm.current_city != city_id) {
         data.realm.current_city = city_id;
         save_realm();
     }
