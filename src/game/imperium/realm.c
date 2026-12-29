@@ -633,13 +633,12 @@ void imperium_realm_on_game_loaded(void)
     game_time_set_date_forward(data.realm.year, data.realm.month);
     int city_id = get_variable(CITY_VARIABLE);
     const imperium_city *city = find_city(city_id);
-    if (city && city->status == IMPERIUM_CITY_WAR_CAMP && !imperium_war_is_active()) {
-        // a new campaign was started from another city
-        imperium_war_init();
-    }
     if (city && data.realm.current_city != city_id) {
         data.realm.current_city = city_id;
         save_realm();
+    }
+    if (city) {
+        imperium_war_sync_with_realm();
     }
 }
 
