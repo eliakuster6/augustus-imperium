@@ -12,6 +12,7 @@
 #include "figure/formation.h"
 #include "game/file.h"
 #include "game/file_io.h"
+#include "game/imperium/outpost.h"
 #include "game/resource.h"
 #include "game/time.h"
 #include "platform/file_manager.h"
@@ -384,7 +385,7 @@ int imperium_realm_start_new(void)
     rome->seed = (uint32_t) time(0);
     rome->status = IMPERIUM_CITY_CAPITAL;
 
-    if (!imperium_random_map_start(rome->terrain, rome->size, rome->seed, IMPERIUM_START_YEAR)) {
+    if (!imperium_random_map_start(rome->terrain, rome->size, rome->seed, IMPERIUM_START_YEAR, ENEMY_0_BARBARIAN)) {
         return 0;
     }
     mark_current_game(realm_id, rome);
@@ -528,7 +529,8 @@ int imperium_realm_found_outpost(imperium_region region)
     outpost->founded_year = start_year;
 
     int realm_id = data.realm.id;
-    if (!imperium_random_map_start(outpost->terrain, outpost->size, outpost->seed, start_year)) {
+    if (!imperium_random_map_start(outpost->terrain, outpost->size, outpost->seed, start_year,
+        imperium_region_enemy(region))) {
         log_error("Imperium: unable to found the outpost", 0, region);
         data.realm.num_cities--;
         load_city(home_city);
@@ -536,6 +538,7 @@ int imperium_realm_found_outpost(imperium_region region)
     }
     data.loaded_realm_id = realm_id;
     mark_current_game(realm_id, outpost);
+    imperium_outpost_init();
     return imperium_realm_save_current_city();
 }
 
@@ -622,4 +625,16 @@ void imperium_realm_change_province(int city_id, int percent)
         city->production[r] = city->production[r] * (100 + percent) / 100;
     }
     save_realm();
+}
+
+void imperium_realm_set_current_city_status(imperium_city_status status)
+{
+    if (!imperium_realm_get_current()) {
+        return;
+    }
+    imperium_city *city = find_city(get_variable(CITY_VARIABLE));
+    if (city && city->status != status) {
+        city->status = status;
+        save_realm();
+    }
 }

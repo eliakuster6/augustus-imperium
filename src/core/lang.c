@@ -380,6 +380,18 @@ void load_augustus_messages(void)
     set_message_parameters(m, TR_IMPERIUM_MESSAGE_TITLE_REALM_DELIVERY,
         TR_IMPERIUM_MESSAGE_TEXT_REALM_DELIVERY, 0, MESSAGE_TYPE_GENERAL);
     i += 1;
+
+    // Imperium: MESSAGE_IMPERIUM_OUTPOST_PACIFIED = 175
+    m = &data.message_entries[i];
+    set_message_parameters(m, TR_IMPERIUM_MESSAGE_TITLE_OUTPOST_PACIFIED,
+        TR_IMPERIUM_MESSAGE_TEXT_OUTPOST_PACIFIED, 1, MESSAGE_TYPE_GENERAL);
+    i += 1;
+
+    // Imperium: MESSAGE_IMPERIUM_OUTPOST_PLUNDERED = 176
+    m = &data.message_entries[i];
+    set_message_parameters(m, TR_IMPERIUM_MESSAGE_TITLE_OUTPOST_PLUNDERED,
+        TR_IMPERIUM_MESSAGE_TEXT_OUTPOST_PLUNDERED, 1, MESSAGE_TYPE_GENERAL);
+    i += 1;
   
 }
 

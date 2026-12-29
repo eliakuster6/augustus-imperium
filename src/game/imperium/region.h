@@ -7,6 +7,7 @@
  */
 
 #include "game/imperium/terrain_type.h"
+#include "figure/type.h"
 #include "translation/translation.h"
 
 #define IMPERIUM_REGION_NONE -1
@@ -30,5 +31,10 @@ typedef enum {
 imperium_terrain_type imperium_region_terrain(imperium_region region);
 
 translation_key imperium_region_name(imperium_region region);
+
+/**
+ * The people who attack outposts in this region.
+ */
+enemy_type_t imperium_region_enemy(imperium_region region);
 
 #endif // GAME_IMPERIUM_REGION_H

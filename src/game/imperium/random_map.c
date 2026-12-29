@@ -75,17 +75,20 @@ static void apply_points(void)
     }
 }
 
-static void apply_settings(imperium_terrain_type type, imperium_map_size size, int start_year)
+static void apply_settings(imperium_terrain_type type, imperium_map_size size, int start_year,
+    enemy_type_t enemy)
 {
     scenario_change_climate(imperium_terrain_climate(type));
     scenario_editor_toggle_open_play();
     scenario_editor_set_start_year(start_year);
+    scenario_editor_set_enemy(enemy);
     scenario_editor_set_initial_funds(size == IMPERIUM_MAP_SIZE_CAPITAL ? INITIAL_FUNDS_CAPITAL : INITIAL_FUNDS_OUTPOST);
     scenario_editor_set_rescue_loan(RESCUE_LOAN);
     scenario_editor_update_brief_description(translation_for(imperium_terrain_name(type)));
 }
 
-static int write_scenario(imperium_terrain_type type, imperium_map_size size, uint32_t seed, int start_year)
+static int write_scenario(imperium_terrain_type type, imperium_map_size size, uint32_t seed, int start_year,
+    enemy_type_t enemy)
 {
     int width = size == IMPERIUM_MAP_SIZE_CAPITAL ? 160 : 100;
     if (!map_generator_generate(type, seed, width, width, &layout)) {
@@ -93,16 +96,17 @@ static int write_scenario(imperium_terrain_type type, imperium_map_size size, ui
         return 0;
     }
     game_file_editor_create_blank_map(size == IMPERIUM_MAP_SIZE_CAPITAL ? EDITOR_MAP_SIZE_160 : EDITOR_MAP_SIZE_100);
-    apply_settings(type, size, start_year);
+    apply_settings(type, size, start_year, enemy);
     apply_tiles();
     apply_points();
     map_tiles_update_all();
     return game_file_editor_write_scenario(dir_append_location(RANDOM_MAP_FILE, PATH_LOCATION_SCENARIO));
 }
 
-int imperium_random_map_start(imperium_terrain_type type, imperium_map_size size, uint32_t seed, int start_year)
+int imperium_random_map_start(imperium_terrain_type type, imperium_map_size size, uint32_t seed, int start_year,
+    enemy_type_t enemy)
 {
-    if (!write_scenario(type, size, seed, start_year)) {
+    if (!write_scenario(type, size, seed, start_year, enemy)) {
         return 0;
     }
     scenario_settings_init();
