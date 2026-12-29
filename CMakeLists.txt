@@ -468,6 +468,9 @@ set(GAME_FILES
     ${PROJECT_SOURCE_DIR}/src/game/campaign/player_data.c
     ${PROJECT_SOURCE_DIR}/src/game/campaign/provinces.c
     ${PROJECT_SOURCE_DIR}/src/game/campaign/xml.c
+    ${PROJECT_SOURCE_DIR}/src/game/imperium/map_generator.c
+    ${PROJECT_SOURCE_DIR}/src/game/imperium/random_map.c
+    ${PROJECT_SOURCE_DIR}/src/game/imperium/terrain_type.c
     ${PROJECT_SOURCE_DIR}/src/game/animation.c
     ${PROJECT_SOURCE_DIR}/src/game/cheats.c
     ${PROJECT_SOURCE_DIR}/src/game/difficulty.c
@@ -752,6 +755,7 @@ set(WINDOW_FILES
     ${PROJECT_SOURCE_DIR}/src/window/select_list.c
     ${PROJECT_SOURCE_DIR}/src/window/set_salary.c
     ${PROJECT_SOURCE_DIR}/src/window/imperium_provinces.c
+    ${PROJECT_SOURCE_DIR}/src/window/imperium_random_map.c
     ${PROJECT_SOURCE_DIR}/src/window/text_input.c
     ${PROJECT_SOURCE_DIR}/src/window/trade_ledger.c
     ${PROJECT_SOURCE_DIR}/src/window/trade_opened.c

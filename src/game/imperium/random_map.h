@@ -1,0 +1,33 @@
+#ifndef GAME_IMPERIUM_RANDOM_MAP_H
+#define GAME_IMPERIUM_RANDOM_MAP_H
+
+/**
+ * Imperium: turns a generated map layout into a playable scenario and starts it.
+ */
+
+#include "game/imperium/terrain_type.h"
+
+#include <stdint.h>
+
+typedef enum {
+    IMPERIUM_MAP_SIZE_OUTPOST = 0, /**< 100 x 100 tiles */
+    IMPERIUM_MAP_SIZE_CAPITAL = 1  /**< 160 x 160 tiles */
+} imperium_map_size;
+
+/**
+ * Generates a random map and starts it as an open play scenario.
+ * Afterwards the caller shows the city window.
+ * @param type Terrain type
+ * @param size Map size
+ * @param seed Seed of the map
+ * @return 1 on success, 0 if the map could not be created or loaded
+ */
+int imperium_random_map_start(imperium_terrain_type type, imperium_map_size size, uint32_t seed);
+
+/**
+ * Allows the current city to produce exactly the raw materials and food of a terrain type.
+ * Must be called after the scenario has been loaded.
+ */
+void imperium_random_map_apply_terrain_resources(imperium_terrain_type type);
+
+#endif // GAME_IMPERIUM_RANDOM_MAP_H
