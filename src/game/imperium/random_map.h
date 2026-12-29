@@ -5,6 +5,7 @@
  * Imperium: turns a generated map layout into a playable scenario and starts it.
  */
 
+#include "figure/type.h"
 #include "game/imperium/terrain_type.h"
 
 #include <stdint.h>
@@ -23,9 +24,11 @@ typedef enum {
  * @param size Map size
  * @param seed Seed of the map
  * @param start_year Year in which the city starts
+ * @param enemy People who attack the city
  * @return 1 on success, 0 if the map could not be created or loaded
  */
-int imperium_random_map_start(imperium_terrain_type type, imperium_map_size size, uint32_t seed, int start_year);
+int imperium_random_map_start(imperium_terrain_type type, imperium_map_size size, uint32_t seed, int start_year,
+    enemy_type_t enemy);
 
 /**
  * Allows the current city to produce exactly the raw materials and food of a terrain type.

@@ -106,6 +106,9 @@ Files to touch: `src/game/imperium/terrain_type.c/.h` (neu), Produktions-/Handel
 | Inaktive Städte | Werden zu „Provinzen“ der gespielten Stadt und nutzen die bestehende Provinz-Logik (Tribut Einw./40, 25 % Waren, Veteranen, Krisen) | Bewährter Code, keine Doppelung |
 | Kalender-Abgleich | Beim Laden einer Reich-Stadt (Wechseln, Fortsetzen, Laden-Dialog) rückt ihre Zeit auf das Reichsdatum vor; Reichsdatum = neuestes je erreichtes Datum | Ein Hook in `game_file_load_saved_game` deckt alle Wege ab |
 | Wachstum inaktiver Städte | Nur über Krisen (+10 % / −40 %), kein automatisches Wachstum | Einfach; Ausbau einer Stadt passiert, wenn man sie spielt |
+| Plünderung (angepasst) | Feinde bleiben > 3 Monate am Stück in der Stadt → Befriedung beginnt von vorn; abgewehrte Angriffe stören nicht | Barbaren gehen erst, wenn sie besiegt sind; „3 Jahre ohne Invasion“ wäre bei jährlichen Angriffen unerreichbar |
+| Angriffe auf Außenposten | Erster nach 18 Monaten, dann alle 10–14 Monate; Stärke 6 + 3 pro Angriff, max. 30; Volk je Region (Goten, Gallier, Kelten, Numider, Karthager, Griechen, Etrusker, Barbaren) | Spürbar, aber anfangs schaffbar |
+| Gesperrte Großbauten | Hippodrom, Kolosseum, Triumphbogen, große und Grand-Tempel, Gouverneurspalast, Senat, Pantheon, Leuchtturm, Karawanserei, Münze, großes Mausoleum, Nymphäum | „Großbauten gesperrt“ konkretisiert |
 | Gebirge ohne Höhenstufen | Berge als Felsrücken, keine Erhebungen/Rampen in Phase 1 | Rampen-Logik riskant; später möglich |
 
 ## Not yet specified
@@ -123,5 +126,5 @@ Files to touch: `src/game/imperium/terrain_type.c/.h` (neu), Produktions-/Handel
 | --- | --- |
 | 1 Zufallskarten | gemergt (PR #9), Spieltest offen |
 | 2 Rom | gemergt (PR #10) |
-| 3 Aussenposten | 3.1 gemergt (PR #11); 3.2 Kalender + Lieferungen: PR offen; 3.3 Feinde/Befriedung offen |
+| 3 Aussenposten | 3.1 gemergt (PR #11); 3.2 gemergt (PR #12); 3.3 Feinde/Befriedung: PR offen |
 | 4 Gelände | offen |
