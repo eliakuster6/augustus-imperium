@@ -20,6 +20,7 @@
 #include "figure/figure.h"
 #include "figure/formation.h"
 #include "game/campaign.h"
+#include "game/imperium/realm.h"
 #include "game/time.h"
 #include "scenario/custom_variable.h"
 #include "scenario/event/controller.h"
@@ -233,7 +234,7 @@ static province_record *find_record(const char *campaign, int scenario_id)
     return 0;
 }
 
-static int monthly_production(resource_type r)
+int campaign_provinces_monthly_production(resource_type r)
 {
     int total = 0;
     building_type type = resource_get_data(r)->industry;
@@ -272,7 +273,7 @@ void campaign_provinces_archive_current_city(void)
     record->province.population = city_population();
     record->province.soldiers = formation_legion_count_alive_soldiers_by_type(FIGURE_FORT_STANDARD);
     for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
-        record->province.production[r] = monthly_production(r);
+        record->province.production[r] = campaign_provinces_monthly_production(r);
     }
     save_provinces();
     log_info("Archived city as province", record->province.name, scenario_id);
@@ -285,6 +286,9 @@ static int is_active_record(const province_record *record, const char *campaign,
 
 int campaign_provinces_count_active(void)
 {
+    if (imperium_realm_is_active()) {
+        return imperium_realm_province_count();
+    }
     if (!is_campaign_running()) {
         return 0;
     }
@@ -302,6 +306,9 @@ int campaign_provinces_count_active(void)
 
 const campaign_province *campaign_provinces_get_active(int index)
 {
+    if (imperium_realm_is_active()) {
+        return imperium_realm_province_get(index);
+    }
     if (!is_campaign_running()) {
         return 0;
     }
@@ -425,7 +432,8 @@ static void deliver(void)
         delivered_anything = 1;
     }
     if (delivered_anything) {
-        city_message_post(0, MESSAGE_IMPERIUM_PROVINCE_DELIVERY, tribute, 0);
+        city_message_post(0, imperium_realm_is_active() ?
+            MESSAGE_IMPERIUM_REALM_DELIVERY : MESSAGE_IMPERIUM_PROVINCE_DELIVERY, tribute, 0);
     }
 }
 
@@ -534,6 +542,10 @@ static void start_crisis(void)
 
 static void change_province(int scenario_id, int percent)
 {
+    if (imperium_realm_is_active()) {
+        imperium_realm_change_province(scenario_id, percent);
+        return;
+    }
     province_record *record = find_record(game_campaign_get_name(), scenario_id);
     if (!record) {
         return;

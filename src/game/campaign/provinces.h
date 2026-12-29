@@ -67,6 +67,11 @@ int campaign_provinces_recruits_per_delivery(void);
 int campaign_provinces_delivery_interval(void);
 
 /**
+ * Average monthly production of a resource in the current city, in hundredths of a cart load.
+ */
+int campaign_provinces_monthly_production(resource_type resource);
+
+/**
  * Returns the scenario id of the province that currently asks for help, or -1 if there is no crisis.
  */
 int campaign_provinces_crisis_scenario(void);
