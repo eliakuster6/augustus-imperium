@@ -1,0 +1,97 @@
+#ifndef GAME_IMPERIUM_REALM_H
+#define GAME_IMPERIUM_REALM_H
+
+/**
+ * Imperium: the realm of an Imperium campaign.
+ *
+ * A realm starts with Rome and grows with outposts. Every city is a saved game of its own,
+ * the realm itself is described in a small XML file. All files of a realm live in
+ * <savegame folder>/imperium/realm<id>/:
+ *   realm.xml     cities, their terrain and status, the realm date
+ *   city<id>.svx  saved game of every city
+ * <savegame folder>/imperium/imperium.xml remembers the realm that was played last.
+ *
+ * A saved game belongs to a realm when it carries two hidden scenario variables (realm id and
+ * city id). The save format itself does not change.
+ */
+
+#include "game/imperium/random_map.h"
+#include "game/imperium/terrain_type.h"
+#include "game/resource.h"
+
+#include <stdint.h>
+
+#define IMPERIUM_MAX_CITIES 16
+#define IMPERIUM_NAME_MAX 64
+
+typedef enum {
+    IMPERIUM_CITY_CAPITAL = 0,
+    IMPERIUM_CITY_OUTPOST = 1,  /**< Founded, not pacified yet */
+    IMPERIUM_CITY_PACIFIED = 2  /**< Outpost that may grow freely */
+} imperium_city_status;
+
+typedef struct {
+    int id;
+    char name[IMPERIUM_NAME_MAX]; /**< UTF-8 */
+    imperium_terrain_type terrain;
+    imperium_map_size size;
+    uint32_t seed;
+    imperium_city_status status;
+    int founded_year;
+    int population;
+    int soldiers;
+} imperium_city;
+
+typedef struct {
+    int id;
+    char name[IMPERIUM_NAME_MAX]; /**< UTF-8 */
+    int current_city;
+    int year;
+    int month;
+    int num_cities;
+    imperium_city cities[IMPERIUM_MAX_CITIES];
+} imperium_realm;
+
+/**
+ * Whether there is a realm that can be continued.
+ */
+int imperium_realm_can_continue(void);
+
+/**
+ * Founds a new realm with Rome as its capital and starts playing Rome.
+ * Afterwards the caller shows the city window.
+ * @return 1 on success
+ */
+int imperium_realm_start_new(void);
+
+/**
+ * Loads the city that was played last in the realm that was played last.
+ * Afterwards the caller shows the city window.
+ * @return 1 on success
+ */
+int imperium_realm_continue(void);
+
+/**
+ * Whether the game that is currently played is a city of a realm.
+ */
+int imperium_realm_is_active(void);
+
+/**
+ * The realm of the game that is currently played, or 0.
+ */
+const imperium_realm *imperium_realm_get_current(void);
+
+/**
+ * Writes the saved game of the current city and the realm file.
+ * Does nothing when the current game is not part of a realm.
+ * @return 1 on success
+ */
+int imperium_realm_save_current_city(void);
+
+/**
+ * Called after the player saved the game anywhere: keeps the realm's own copy up to date.
+ * @param filename File the game was saved to
+ */
+void imperium_realm_on_game_saved(const char *filename);
+
+#endif // GAME_IMPERIUM_REALM_H
