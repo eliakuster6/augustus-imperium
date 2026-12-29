@@ -109,7 +109,7 @@ static void clear_map_data(void)
     map_property_init_alternate_terrain();
 }
 
-static void create_blank_map(int size)
+void game_file_editor_create_blank_map(int size)
 {
     scenario_editor_create(size);
     scenario_map_init();
@@ -166,7 +166,7 @@ static void prepare_map_for_editing(void)
 
 void game_file_editor_create_scenario(int size)
 {
-    create_blank_map(size);
+    game_file_editor_create_blank_map(size);
     prepare_map_for_editing();
     scenario_editor_set_custom_message_introduction(0);
     scenario_editor_set_custom_victory_message(0);
