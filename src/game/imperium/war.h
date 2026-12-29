@@ -64,6 +64,14 @@ int imperium_war_active_empire(void);
 void imperium_war_init(void);
 
 /**
+ * Called after a city was loaded: the realm file is the truth, the saved game follows it.
+ * - The realm says war camp, the game has no campaign: a campaign was started from another city.
+ * - The realm says pacified: the province was conquered (or the outpost pacified) in a later save.
+ * - The realm says outpost: a lost campaign; it goes on only if no other campaign is running.
+ */
+void imperium_war_sync_with_realm(void);
+
+/**
  * Whether the current city is a war camp with a running campaign.
  */
 int imperium_war_is_active(void);

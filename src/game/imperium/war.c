@@ -138,6 +138,44 @@ void imperium_war_init(void)
     set_value(ENEMY_VARIABLE, 0);
 }
 
+void imperium_war_sync_with_realm(void)
+{
+    const imperium_city *city = imperium_realm_current_city();
+    if (!city) {
+        return;
+    }
+    int active = imperium_war_is_active();
+    switch (city->status) {
+        case IMPERIUM_CITY_WAR_CAMP:
+            if (!active) {
+                imperium_war_init();
+            }
+            break;
+        case IMPERIUM_CITY_PACIFIED:
+            if (active) {
+                set_value(WAR_VARIABLE, 0);
+            }
+            if (imperium_outpost_is_unpacified()) {
+                imperium_outpost_pacify(0);
+            }
+            break;
+        case IMPERIUM_CITY_OUTPOST:
+            if (active) {
+                if (imperium_war_active_empire() == IMPERIUM_EMPIRE_NONE) {
+                    imperium_realm_set_current_city_status(IMPERIUM_CITY_WAR_CAMP);
+                } else {
+                    set_value(WAR_VARIABLE, 0);
+                }
+            }
+            break;
+        default:
+            if (active) {
+                set_value(WAR_VARIABLE, 0);
+            }
+            break;
+    }
+}
+
 int imperium_war_is_active(void)
 {
     return get_value(WAR_VARIABLE) == 1;
