@@ -981,7 +981,7 @@ void formations_save_state(buffer *buf, buffer *totals)
             buffer_write_i16(buf, f->figures[fig]);
         }
         buffer_write_u8(buf, f->equipment);
-        buffer_write_u8(buf, 0); // reserved
+        buffer_write_u8(buf, f->specialization); // Imperium: was reserved, 0 in older saves
         buffer_write_u16(buf, f->equipment_wear);
         buffer_write_u8(buf, f->general_name_id);
         buffer_write_u8(buf, f->general_trait);
@@ -1107,7 +1107,10 @@ void formations_load_state(buffer *buf, buffer *totals, int version)
         }
         if (formation_buf_size >= BUFFER_SIZE_WITH_EQUIPMENT) {
             f->equipment = buffer_read_u8(buf);
-            buffer_skip(buf, 1); // reserved
+            f->specialization = buffer_read_u8(buf); // Imperium: was reserved, 0 in older saves
+            if (f->specialization >= LEGION_SPEC_MAX) {
+                f->specialization = LEGION_SPEC_NONE;
+            }
             f->equipment_wear = buffer_read_u16(buf);
             expected_buf_size = BUFFER_SIZE_WITH_EQUIPMENT;
         } else {

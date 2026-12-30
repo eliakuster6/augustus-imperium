@@ -15,7 +15,9 @@ static const int MELEE_MODIFIER[COMBAT_CLASS_MAX][COMBAT_CLASS_MAX] = {
 
 combat_class combat_class_for(figure_type type, int specialization)
 {
-    (void) specialization;
+    if (type == FIGURE_FORT_LEGIONARY && specialization == LEGION_SPEC_TRIARII) {
+        return COMBAT_CLASS_SPEAR;
+    }
     switch (type) {
         case FIGURE_FORT_LEGIONARY:
         case FIGURE_FORT_INFANTRY:
@@ -143,4 +145,31 @@ int combat_class_missile_modifier(combat_class target, int target_is_legion, int
 int combat_class_missile_protected(int target_is_legionary, int layout, int is_halted)
 {
     return target_is_legionary && is_halted && layout == FORMATION_COLUMN;
+}
+
+int combat_class_specialization_available(figure_type legion_type)
+{
+    switch (legion_type) {
+        case FIGURE_FORT_LEGIONARY:
+            return LEGION_SPEC_TRIARII;
+        case FIGURE_FORT_JAVELIN:
+            return LEGION_SPEC_SLINGERS;
+        default:
+            return LEGION_SPEC_NONE;
+    }
+}
+
+int combat_class_specialization_attack_modifier(int specialization)
+{
+    return specialization == LEGION_SPEC_SLINGERS ? -2 : 0;
+}
+
+int combat_class_specialization_missile_modifier(int specialization)
+{
+    return specialization == LEGION_SPEC_SLINGERS ? 2 : 0;
+}
+
+int combat_class_specialization_missile_range(int specialization, int range)
+{
+    return specialization == LEGION_SPEC_SLINGERS ? 8 : range;
 }
