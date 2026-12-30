@@ -1,6 +1,8 @@
 #ifndef WINDOW_BUILDING_COMMON_H
 #define WINDOW_BUILDING_COMMON_H
 
+#include "input/mouse.h"
+
 static const int MIN_Y_POSITION = 32;
 static const int MARGIN_POSITION = 16;
 
@@ -77,6 +79,12 @@ typedef struct {
         int x_offset;
         int y_offset;
     } risk_icons;
+    struct {
+        int active;
+        int x_offset;
+        int y_offset;
+        unsigned int focus;
+    } workforce_button; // Imperium: choose how many people work in the building
 } building_info_context;
 
 void window_building_set_possible_position(int *x_offset, int *y_offset, int width_blocks, int height_blocks);
@@ -99,6 +107,15 @@ void window_building_draw_monument_construction_process(building_info_context *c
     int tr_phase_name, int tr_phase_name_text, int tr_construction_desc);
 
 void window_building_draw_risks(building_info_context *c, int x_offset, int y_offset);
+
+/**
+ * Imperium: button to choose the workforce of the building, placed by the employment panel.
+ */
+void window_building_draw_workforce_button(building_info_context *c);
+
+int window_building_handle_mouse_workforce_button(const mouse *m, building_info_context *c);
+
+void window_building_get_workforce_tooltip(const building_info_context *c, int *translation);
 
 void window_building_get_risks_tooltip(const building_info_context *c, int *group_id, int *text_id);
 

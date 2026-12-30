@@ -407,7 +407,7 @@ static void init(int grid_offset)
         context.terrain_type = TERRAIN_INFO_EMPTY;
     } else {
         context.type = BUILDING_INFO_BUILDING;
-        context.worker_percentage = calc_percentage(b->num_workers, model_get_building(b->type)->laborers);
+        context.worker_percentage = calc_percentage(b->num_workers, building_get_required_workers(b));
         switch (b->type) {
             case BUILDING_FORT_GROUND:
                 context.building_id = b->prev_part_building_id;
@@ -575,6 +575,7 @@ static void draw_background(void)
     window_city_draw_panels();
     window_city_draw();
     context.risk_icons.active = 0;
+    context.workforce_button.active = 0;
     if (context.type == BUILDING_INFO_NONE) {
         window_building_draw_no_people(&context);
     } else if (context.type == BUILDING_INFO_TERRAIN) {
@@ -872,6 +873,8 @@ static void draw_foreground(void)
     if (context.type == BUILDING_INFO_BUILDING) {
         int btype = building_get(context.building_id)->type;
 
+        window_building_draw_workforce_button(&context);
+
         if (building_is_primary_product_producer(btype)) {
             window_building_draw_primary_product_stockpiling(&context);
         }
@@ -1026,6 +1029,9 @@ static int handle_specific_building_info_mouse(const mouse *m)
     } else if (context.figure.drawn) {
         return window_building_handle_mouse_figure_list(m, &context);
     } else if (context.type == BUILDING_INFO_BUILDING) {
+        if (window_building_handle_mouse_workforce_button(m, &context)) {
+            return 1;
+        }
         int btype = building_get(context.building_id)->type;
 
         if (building_has_supplier_inventory(btype)) {
@@ -1154,6 +1160,9 @@ static void get_tooltip(tooltip_context *c)
         } else {
             text_id = focus_image_button_id;
         }
+    } else if (context.type == BUILDING_INFO_BUILDING && context.workforce_button.focus &&
+        context.workforce_button.active) {
+        window_building_get_workforce_tooltip(&context, &translation);
     } else if (focus_mothball_image_button_id && has_mothball_button()) {
         if (!building_monument_is_unfinished_monument(b)) {
             if (building_get(context.building_id)->state == BUILDING_STATE_MOTHBALLED) {

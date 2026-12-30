@@ -2596,6 +2596,8 @@ static translation_string all_strings[] = {
     {TR_IMPERIUM_GENERAL_EFFECT_INSPIRING, "Higher maximum morale"},
     {TR_IMPERIUM_GENERAL_EFFECT_SIEGE_EXPERT, "Destroys enemy catapults quickly"},
     {TR_IMPERIUM_REALM_TERRAIN_OF, "Advantages and disadvantages of the terrain of "},
+    {TR_IMPERIUM_WORKFORCE, "Staff"},
+    {TR_IMPERIUM_WORKFORCE_TOOLTIP, "Click to change the number of workers: 50 to 200% of the normal staff (granaries and warehouses from 100%). More workers produce faster, granaries and warehouses send out a second cart pusher from 150%. The extra workers are missing elsewhere in the city."},
 };
 
 void translation_english(const translation_string **strings, int *num_strings)

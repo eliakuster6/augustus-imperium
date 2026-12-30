@@ -251,6 +251,10 @@ void building_state_save_to_buffer(buffer *buf, const building *b)
     // latrines
     buffer_write_u8(buf, b->has_latrines_access);
 
+    // Imperium: workforce chosen by the player and second cart pusher
+    buffer_write_u8(buf, b->workforce_percentage);
+    buffer_write_u16(buf, b->second_worker_figure_id);
+
     // New building state code should always be added at the end to preserve savegame retrocompatibility
     // Also, don't forget to update BUILDING_STATE_CURRENT_BUFFER_SIZE and if possible, add a new macro like
     // BUILDING_STATE_NEW_FEATURE_BUFFER_SIZE with the full building state buffer size including all added features
@@ -683,6 +687,11 @@ void building_state_load_from_buffer(buffer *buf, building *b, int building_buf_
 
     if (building_buf_size >= BUILDING_STATE_LATRINES) {
         b->has_latrines_access = buffer_read_u8(buf);
+    }
+
+    if (building_buf_size >= BUILDING_STATE_IMPERIUM_WORKFORCE) {
+        b->workforce_percentage = buffer_read_u8(buf);
+        b->second_worker_figure_id = buffer_read_u16(buf);
     }
 
     // Update resource requirement changes on monuments
