@@ -1,87 +1,123 @@
-# Augustus ![](res/julius_48.png)
+# Augustus Imperium ![](res/augustus_48.png)
 
-[![Github Actions](https://github.com/Keriew/augustus/workflows/Build%20Augustus/badge.svg)](https://github.com/Keriew/Augustus/actions)
+[![Build](https://github.com/eliakuster6/augustus-imperium/actions/workflows/main.yml/badge.svg)](https://github.com/eliakuster6/augustus-imperium/actions/workflows/main.yml)
 
-## Augustus Imperium – Download
+Augustus Imperium is a fork of [Augustus](https://github.com/Keriew/augustus) with its own gameplay changes.
+At its heart is a new game mode, **Imperium**: you start in Rome, found outposts in foreign lands, wage campaigns
+against the great empires and, if you like, build the realm together with other players.
 
-Die neueste Version für **Windows** und **Mac** (Intel und Apple Silicon) gibt es hier:
+The game speaks **English and German**, including all Imperium texts.
+
+> **Made with AI:** The Imperium changes in this fork (code, texts, plans and this README) were created with AI
+> assistance, using [Claude Code](https://claude.com/claude-code) by Anthropic. A human sets the ideas and makes
+> the decisions, the AI implements them. Every change goes through a pull request and CI (Windows and macOS).
+> The plans and how they were carried out are in the [`plans/`](plans/) folder.
+
+## Download
+
+Get the latest version for **Windows** and **Mac** (Intel and Apple Silicon) here:
 **[Releases → latest](https://github.com/eliakuster6/augustus-imperium/releases/tag/latest)**
 
-- Windows: `augustus-imperium-windows-x64.zip` entpacken und `augustus.exe` starten.
-- Mac: `augustus-imperium-mac.dmg` öffnen und Augustus nach „Programme“ ziehen. Beim ersten Start **Rechtsklick → Öffnen** (die App ist nicht von Apple notarisiert). Meldet macOS „beschädigt“: `xattr -cr /Applications/augustus.app` im Terminal ausführen.
+- **Windows:** unzip `augustus-imperium-windows-x64.zip` and run `augustus.exe`.
+- **Mac:** open `augustus-imperium-mac.dmg` and drag Augustus into "Applications". On first launch use
+  **right-click → Open** (the app is not notarized by Apple). If macOS says the app is "damaged", run
+  `xattr -cr /Applications/augustus.app` in Terminal.
 
- **💬 Join the Augustus Community - players, mapmakers, and developers**  
-[![Discord](https://img.shields.io/badge/Discord-TheZakhcolytes-5865F2?logo=discord&logoColor=white)](https://discord.gg/GamerZakh)  
-kindly hosted by GamerZakh.
+Both packages include extra maps (`maps`) and the manual (`manual`).
 
- **📜 Share Maps, Campaigns and Scenarios**  
-[![AugustusScernarios](https://augustus.josecadete.net/badge/c3-heaven.svg)](https://caesar3.heavengames.com/downloads/lister.php?&category=augustus_scen&start=0&s=dls&o=d)  
-Download Julius and Augustus scenarios, create your own and share with others! 
+Like Augustus, Augustus Imperium needs the original **Caesar 3** files (graphics, sounds, etc.), patched to
+version 1.0.1.0. On first launch the game asks for your Caesar 3 folder. See [Running the game](#running-the-game).
 
-| Platform | Latest release | Unstable build |
-|----------|----------------|----------------|
-| Windows - 64 bit| Next release! |[![Download](https://augustus.josecadete.net/badge/development/windows-64bit.svg)](https://augustus.josecadete.net/download/latest/development/windows-64bit)   [(Download development assets)](https://augustus.josecadete.net/download/latest/development/assets)
-| Windows - 32 bit  | [![Download](https://augustus.josecadete.net/badge/release/windows.svg)](https://augustus.josecadete.net/download/latest/release/windows)|[![Download](https://augustus.josecadete.net/badge/development/windows.svg)](https://augustus.josecadete.net/download/latest/development/windows)
-| Linux AppImage | [![Download](https://augustus.josecadete.net/badge/release/linux-appimage.svg)](https://augustus.josecadete.net/download/latest/release/linux-appimage) | [![Download](https://augustus.josecadete.net/badge/development/linux-appimage.svg)](https://augustus.josecadete.net/download/latest/development/linux-appimage)
-| Linux Flatpak | Next release! | [![Download](https://augustus.josecadete.net/badge/development/linux-flatpak.svg)](https://augustus.josecadete.net/download/latest/development/linux-flatpak)
-| Mac | [![Download](https://augustus.josecadete.net/badge/release/mac.svg)](https://augustus.josecadete.net/download/latest/release/mac) | [![Download](https://augustus.josecadete.net/badge/development/mac.svg)](https://augustus.josecadete.net/download/latest/development/mac) |
-| PS Vita | [![Download](https://augustus.josecadete.net/badge/release/vita.svg)](https://augustus.josecadete.net/download/latest/release/vita)| [![Download](https://augustus.josecadete.net/badge/development/vita.svg)](https://augustus.josecadete.net/download/latest/development/vita) |
-| Switch |  [![Download](https://augustus.josecadete.net/badge/release/switch.svg)](https://augustus.josecadete.net/download/latest/release/switch) | [![Download](https://augustus.josecadete.net/badge/development/switch.svg)](https://augustus.josecadete.net/download/latest/development/switch) |
-| Android APK |  [![Download](https://augustus.josecadete.net/badge/release/android.svg)](https://augustus.josecadete.net/download/latest/release/android) | [![Download](https://augustus.josecadete.net/badge/development/android.svg)](https://augustus.josecadete.net/download/latest/development/android) |
+## The Imperium mode
 
+**Imperium** in the main menu opens the new mode. There you can found a new realm, continue a realm, load one of
+several realms or open a shared realm. There is no fixed victory goal: play as long as you like.
 
-Alternatively, you can [**try Augustus in your browser**](https://augustus.josecadete.net/play/). Note that you'll still need to provide a valid Caesar 3 installation folder.
+### Realm and cities
+- Start in **Rome** and build it up as far as you want.
+- Found **outposts** in new regions (2000 denarii and 100 settlers). Every region has its own terrain:
+  plain, river, coast, island, forest, mountain, desert or steppe.
+- Every terrain has **advantages and disadvantages** (fishing, raw materials, attacks and more). The game shows
+  the bonuses.
+- Enemies attack outposts. Hold out and the outpost is **pacified** and becomes a city.
+- The **Realm** window switches between your cities. All cities share one calendar.
+- Cities you are not playing keep working as **provinces**: they send tribute, goods and veterans, and ask for
+  help in a crisis.
+- Realms have names and can be renamed. Several realms can exist side by side.
 
+### Maps
+- New cities get **randomly generated maps** that follow a blueprint of their terrain (river valley, bay, oasis,
+  mountain pass and many more, 24 blueprints in all). No two maps are alike.
+- Entry and exit are always reachable.
 
-Augustus is a fork of the Julius project that intends to incorporate gameplay changes.
-=======
-The aim of this project is to provide enhanced, customizable gameplay to Caesar 3 using project Julius UI enhancements.
+### Campaigns
+- Four great empires with three provinces each: **Persian Empire, Egypt, Carthage, Germanic League**.
+- A campaign costs 5000 denarii and 200 settlers and founds a war camp. Repel three attack waves and the province
+  is conquered and becomes a pacified city of your realm.
+- Up to 25 cities per realm.
 
-Augustus is able to load Caesar 3 and Julius saves, however saves made with Augustus **will not work** outside Augustus.
+### Army and battles
+- **Larger and more legions** (24 soldiers per legion, 8 legions as the base).
+- Legion **equipment** with weapon resupply, sieges and legion generals.
+- **Unit classes** work like rock-paper-scissors: infantry, spearmen, cavalry, ranged units and large units
+  (elephants, chariots) are strong against some enemies and weak against others.
+- **Formations** really matter. The tortoise is the game's column formation.
+- Legions can train as **triarii** (spearmen) or **slingers**.
+- New enemies: **shield wall**, **cataphracts** and **slingers**.
+- The legion window and the enemy info show strengths and weaknesses.
+- **Raids:** Rome and pacified cities are attacked by raiders now and then. With low favor or bad sentiment,
+  **praetorians may mutiny**.
 
-Gameplay enhancements include:
-- Roadblocks
-- Market special orders
-- Global labour pool
-- Partial warehouse storage
-- Increased game limits
-- Zoom controls
-- And more!
+### Economy
+- **Markets hand out their goods themselves** to every house in range, evenly or by house level. The roaming
+  market trader is gone. The market window shows how many houses are supplied.
+- You can choose the **workforce** of production and storage buildings.
 
-Because of gameplay changes and additions, save files from Augustus are NOT compatible with Caesar 3 or Julius. Augustus is able to load Caesar 3 save files, but not the other way around. If you want vanilla experience with visual and UI improvements, or want to use save files in base Caesar 3, check [Julius](https://github.com/bvschaik/julius).
+### Multiplayer through a shared folder
+- **Share realm** puts a realm into a cloud folder (Dropbox, Google Drive, OneDrive). Your fellow players open it
+  from the Imperium menu with **Open shared realm**.
+- A city someone is building in is **locked** for everyone else. Once that player is done, another can carry on
+  from the saved state.
+- Players send each other **money, goods, messages and soldiers**. Province deliveries and crises are split
+  between the players.
+- No network connection is needed. The game only reads and writes files, and the cloud service does the transfer.
 
-Augustus, like Julius, requires the original assets (graphics, sounds, etc) from Caesar 3 to run. Augustus optionally [supports the high-quality MP3 files](https://github.com/bvschaik/julius/wiki/MP3-Support) once provided on the Sierra website.
+## What Augustus brings
 
-[![](doc/main-image.png)](https://github.com/user-attachments/assets/5027579d-4277-4b1f-9eca-297a04cb1c79)
+Augustus Imperium is built on [Augustus](https://github.com/Keriew/augustus). Augustus is a fork of
+[Julius](https://github.com/bvschaik/julius) and adds customizable gameplay to Caesar 3, for example roadblocks,
+market special orders, a global labour pool, partial warehouse storage, increased game limits, zoom and much more.
+The [Augustus manual](res/manual/augustus_manual_en_4_0.pdf) explains all Augustus changes.
+
+Augustus Imperium loads saves from Caesar 3, Julius and Augustus. Saves made with Augustus Imperium do **not**
+work in Caesar 3, Julius or the original Augustus.
 
 ## Running the game
 
-First, download the game for your platform from the list above.
+1. Download the package for your platform (see [Download](#download)).
+2. Start the game. It asks for your Caesar 3 folder. You can also copy the game into the Caesar 3 folder.
+3. The game needs write access to its data folder, because saves are stored there.
+4. Caesar 3 must be patched to version 1.0.1.0. If the patch is missing, Augustus tells you.
+   [Download the patch](https://github.com/bvschaik/julius/wiki/Patches).
 
-Alternatively, you can build Augustus yourself. Check [Building Julius](doc/BUILDING.md)
-for details.
+The game optionally supports the [high-quality MP3 files](https://github.com/bvschaik/julius/wiki/MP3-Support).
+More instructions and startup options: [Running Julius](https://github.com/bvschaik/julius/wiki/Running-Julius).
 
-Then you can either copy the game to the Caesar 3 folder, or run the game from an independent
-folder, in which case the game will ask you to point to the Caesar 3 folder.
+## Building it yourself
 
-Note that you must have permission to write in the game data directory as the saves will be
-stored there. Also, your game must be patched to 1.0.1.0 to use Augustus. If Augustus tells you that
-you are missing it, you can [download the update here](https://github.com/bvschaik/julius/wiki/Patches).
+See [doc/BUILDING.md](doc/BUILDING.md). CI (`.github/workflows/main.yml`) builds every pull request for
+**Windows (MinGW x64)** and **macOS**, and on every push to `master` uploads both packages to the `latest` release.
 
-See [Running Julius](https://github.com/bvschaik/julius/wiki/Running-Julius) for further instructions and startup options.
+## Known Caesar 3 bugs
 
-## Manual
+See the list of [Bugs & idiosyncrasies](https://github.com/bvschaik/julius/wiki/Caesar-3-bugs).
 
-Augustus changes are explained in detail in the comprehensive manual. Below you can find the links to the manual in a few language versions.
+## Thanks and license
 
-| Language | Manual |
-|----------|--------|
-|English   |[Download](https://github.com/Keriew/augustus/raw/master/res/manual/augustus_manual_en_4_0.pdf)|
-|Chinese   |[Download](https://github.com/Keriew/augustus/raw/master/res/translated_manuals/augustus_manual_chinese_3.0.pdf)|
-|French   |[Download](https://github.com/Keriew/augustus/raw/master/res/translated_manuals/augustus_manual_fr_4_0.pdf)|
-|Polish   |[Download](https://github.com/Keriew/augustus/raw/master/res/translated_manuals/augustus_manual_polish_3.0.pdf)|
-|Russian   |[Download](https://github.com/Keriew/augustus/raw/master/res/translated_manuals/augustus_manual_russian_3.0.pdf)|
+Many thanks to the developers of [Augustus](https://github.com/Keriew/augustus) and
+[Julius](https://github.com/bvschaik/julius), whose work this fork builds on. The Augustus community meets on
+[Discord](https://discord.gg/GamerZakh), and maps and scenarios are on
+[Caesar 3 Heaven](https://caesar3.heavengames.com/downloads/lister.php?&category=augustus_scen&start=0&s=dls&o=d).
+Please do not ask about Augustus Imperium there: this fork is not part of the official Augustus.
 
-## Bugs
-
-See the list of [Bugs & idiosyncrasies](https://github.com/bvschaik/julius/wiki/Caesar-3-bugs) to find out more about some known bugs.
+License: [GNU AGPL v3](LICENSE.txt), like Augustus.
