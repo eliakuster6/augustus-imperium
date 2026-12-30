@@ -19,6 +19,7 @@
 #include "platform/cursor.h"
 #include "platform/emscripten/emscripten.h"
 #include "platform/file_manager_cache.h"
+#include "platform/folder_dialog_windows.h"
 #include "platform/ios/ios.h"
 #include "platform/joystick.h"
 #include "platform/keyboard_input.h"
@@ -96,6 +97,14 @@ int system_supports_select_folder_dialog(void)
 
 const char *system_show_select_folder_dialog(const char *title, const char *default_path)
 {
+#ifdef _WIN32
+    // the Explorer dialog shows cloud folders (Google Drive...) that the old folder tree of tinyfiledialogs cannot
+    int shown = 0;
+    const char *folder = platform_folder_dialog_windows(title, default_path, &shown);
+    if (shown) {
+        return folder;
+    }
+#endif
 #ifdef HAS_TINYFILEDIALOGS
     return tinyfd_selectFolderDialog(title, default_path);
 #else

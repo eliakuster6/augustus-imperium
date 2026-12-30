@@ -2,6 +2,7 @@
 
 #include "city/population.h"
 #include "core/encoding.h"
+#include "core/file.h"
 #include "core/string.h"
 #include "game/campaign/provinces.h"
 #include "game/imperium/outpost.h"
@@ -25,6 +26,8 @@
 #include "window/imperium_war.h"
 #include "window/plain_message_dialog.h"
 
+#include <stdio.h>
+#include <string.h>
 #include <time.h>
 
 #define ROW_HEIGHT 20
@@ -42,13 +45,20 @@
 #define INFO_Y 358
 #define BOTTOM_Y 424
 
+#define BOTTOM_X 48
+#define BOTTOM_WIDTH 544
+#define BOTTOM_GAP 8
+#define BOTTOM_PADDING 24
+
 #define BUTTON_FOUND (ROWS_PER_PAGE + 1)
 #define BUTTON_WAR (ROWS_PER_PAGE + 2)
-#define BUTTON_CLOSE (ROWS_PER_PAGE + 3)
-#define BUTTON_PREVIOUS (ROWS_PER_PAGE + 4)
-#define BUTTON_NEXT (ROWS_PER_PAGE + 5)
-#define BUTTON_SHARE (ROWS_PER_PAGE + 6)
+#define BUTTON_SHARE (ROWS_PER_PAGE + 3)
+#define BUTTON_CLOSE (ROWS_PER_PAGE + 4)
+#define BUTTON_PREVIOUS (ROWS_PER_PAGE + 5)
+#define BUTTON_NEXT (ROWS_PER_PAGE + 6)
 #define NUM_BUTTONS (ROWS_PER_PAGE + 6)
+#define NUM_BOTTOM_BUTTONS 4
+#define SHARED_FOLDER_WIDTH 440
 #define REFRESH_SECONDS 5
 
 static void button_switch(const generic_button *button);
@@ -64,18 +74,60 @@ static struct {
     unsigned int focus_button_id;
     int page;
     int hover_index; /**< City row under the mouse, or -1 */
-    unsigned int share_focus;
     time_t last_refresh;
 } data;
 
-static void init_bottom_button(int id, int x, void (*handler)(const generic_button *))
+static void init_bottom_button(int id, void (*handler)(const generic_button *))
 {
     generic_button *b = &buttons[id - 1];
-    b->x = x;
     b->y = BOTTOM_Y;
-    b->width = 168;
     b->height = 20;
     b->left_click_handler = handler;
+}
+
+static translation_key bottom_button_text(int id, const imperium_realm *realm)
+{
+    switch (id) {
+        case BUTTON_FOUND: return TR_IMPERIUM_REALM_FOUND;
+        case BUTTON_WAR: return TR_IMPERIUM_REALM_WAR;
+        case BUTTON_SHARE: return realm && realm->shared ? TR_IMPERIUM_SEND_TITLE : TR_IMPERIUM_REALM_SHARE;
+        case BUTTON_CLOSE:
+        default:
+            return TR_IMPERIUM_PROVINCES_CLOSE;
+    }
+}
+
+/**
+ * The buttons at the bottom fill one row: every button is as wide as its text plus the same extra width,
+ * so long texts in any language still fit.
+ */
+static void layout_bottom_buttons(const imperium_realm *realm)
+{
+    int text_widths[NUM_BOTTOM_BUTTONS];
+    int total = 0;
+    for (int i = 0; i < NUM_BOTTOM_BUTTONS; i++) {
+        text_widths[i] = text_get_width(translation_for(bottom_button_text(BUTTON_FOUND + i, realm)),
+            FONT_NORMAL_BLACK) + BOTTOM_PADDING;
+        total += text_widths[i];
+    }
+    int gap = BOTTOM_GAP;
+    int extra = (BOTTOM_WIDTH - total - (NUM_BOTTOM_BUTTONS - 1) * gap) / NUM_BOTTOM_BUTTONS;
+    if (extra < 0) {
+        extra = 0;
+        gap = (BOTTOM_WIDTH - total) / (NUM_BOTTOM_BUTTONS - 1);
+        if (gap < 2) {
+            gap = 2;
+        }
+    }
+    // what the rounding leaves over goes to both sides, so the row stays centered
+    int used = total + NUM_BOTTOM_BUTTONS * extra + (NUM_BOTTOM_BUTTONS - 1) * gap;
+    int x = BOTTOM_X + (used < BOTTOM_WIDTH ? (BOTTOM_WIDTH - used) / 2 : 0);
+    for (int i = 0; i < NUM_BOTTOM_BUTTONS; i++) {
+        generic_button *b = &buttons[BUTTON_FOUND + i - 1];
+        b->x = x;
+        b->width = text_widths[i] + extra;
+        x += b->width + gap;
+    }
 }
 
 static void init_page_button(int id, int x, int direction)
@@ -100,17 +152,13 @@ static void init_buttons(void)
         b->left_click_handler = button_switch;
         b->parameter1 = i;
     }
-    init_bottom_button(BUTTON_FOUND, 56, button_found);
-    init_bottom_button(BUTTON_WAR, 236, button_war);
-    init_bottom_button(BUTTON_CLOSE, 416, button_close);
+    init_bottom_button(BUTTON_FOUND, button_found);
+    init_bottom_button(BUTTON_WAR, button_war);
+    init_bottom_button(BUTTON_SHARE, button_share);
+    init_bottom_button(BUTTON_CLOSE, button_close);
+    layout_bottom_buttons(0);
     init_page_button(BUTTON_PREVIOUS, 516, -1);
     init_page_button(BUTTON_NEXT, 548, 1);
-    generic_button *share = &buttons[BUTTON_SHARE - 1];
-    share->x = 280;
-    share->y = 338;
-    share->width = 150;
-    share->height = 18;
-    share->left_click_handler = button_share;
 }
 
 static int num_pages(const imperium_realm *realm)
@@ -191,15 +239,6 @@ static int can_switch(const imperium_realm *realm, int index)
         !realm->cities[index].played_by[0];
 }
 
-/** A shared realm can send deliveries and messages; a realm that is not shared yet offers to share it. */
-static void draw_sharing(const imperium_realm *realm)
-{
-    const generic_button *share = &buttons[BUTTON_SHARE - 1];
-    button_border_draw(share->x, share->y, share->width, share->height, data.share_focus == 1);
-    text_draw_centered(translation_for(realm->shared ? TR_IMPERIUM_SEND_TITLE : TR_IMPERIUM_REALM_SHARE),
-        share->x, share->y + 4, share->width, FONT_NORMAL_BLACK, 0);
-}
-
 /** Advantages and disadvantages of the terrain of the city under the mouse, or of the current city. */
 static void draw_city_terrain(const imperium_realm *realm)
 {
@@ -252,7 +291,6 @@ static void draw_foreground(void)
     encoding_from_utf8(realm->name, title, IMPERIUM_NAME_MAX);
     text_draw_centered(title, 48, 46, 544, FONT_LARGE_BLACK, 0);
     draw_city_state();
-    draw_sharing(realm);
 
     inner_panel_draw(48, 80, 34, 16);
     text_draw(translation_for(TR_IMPERIUM_REALM_CITY), COLUMN_NAME, 88, FONT_NORMAL_WHITE, 0);
@@ -311,9 +349,10 @@ static void draw_foreground(void)
 
     draw_city_terrain(realm);
 
-    draw_button(BUTTON_FOUND, TR_IMPERIUM_REALM_FOUND);
-    draw_button(BUTTON_WAR, TR_IMPERIUM_REALM_WAR);
-    draw_button(BUTTON_CLOSE, TR_IMPERIUM_PROVINCES_CLOSE);
+    layout_bottom_buttons(realm);
+    for (int id = BUTTON_FOUND; id <= BUTTON_CLOSE; id++) {
+        draw_button(id, bottom_button_text(id, realm));
+    }
 
     graphics_reset_dialog();
 }
@@ -324,11 +363,6 @@ static void handle_input(const mouse *m, const hotkeys *h)
     int num_buttons = realm && num_pages(realm) > 1 ? BUTTON_NEXT : BUTTON_CLOSE;
     update_hover(mouse_in_dialog(m));
     if (generic_buttons_handle_mouse(mouse_in_dialog(m), 0, 0, buttons, num_buttons, &data.focus_button_id)) {
-        return;
-    }
-    data.share_focus = 0;
-    if (realm &&
-        generic_buttons_handle_mouse(mouse_in_dialog(m), 0, 0, &buttons[BUTTON_SHARE - 1], 1, &data.share_focus)) {
         return;
     }
     if (input_go_back_requested(m, h)) {
@@ -379,18 +413,30 @@ static void button_page(const generic_button *button)
 
 static void share_realm(void)
 {
-    const char *folder = window_imperium_shared_select_folder();
+    const char *folder = window_imperium_shared_select_folder(TR_IMPERIUM_SHARE_SELECT_FOLDER);
     if (!folder) {
         return;
     }
-    translation_key message;
-    switch (imperium_realm_share(folder)) {
-        case IMPERIUM_SHARE_OK: message = TR_IMPERIUM_SHARE_OK; break;
-        case IMPERIUM_SHARE_FOLDER_IN_USE: message = TR_IMPERIUM_SHARE_FOLDER_IN_USE; break;
-        default: message = TR_IMPERIUM_SHARE_FAILED; break;
-    }
+    imperium_share_result result = imperium_realm_share(folder);
     data.last_refresh = 0;
-    window_plain_message_dialog_show(TR_IMPERIUM_SHARED_TITLE, message, 1);
+    if (result == IMPERIUM_SHARE_OK) {
+        // the folder may be a new one inside the chosen folder: the player has to know which one to share
+        static uint8_t shared_folder[FILE_NAME_MAX];
+        const char *path = imperium_realm_shared_folder();
+        encoding_from_utf8(path, shared_folder, FILE_NAME_MAX);
+        // a long path keeps its end, where the folder of the realm is
+        const char *slash = strchr(path, '/');
+        while (text_get_width(shared_folder, FONT_NORMAL_BLACK) > SHARED_FOLDER_WIDTH && slash && slash[1]) {
+            char shortened[FILE_NAME_MAX];
+            snprintf(shortened, FILE_NAME_MAX, "...%s", slash);
+            encoding_from_utf8(shortened, shared_folder, FILE_NAME_MAX);
+            slash = strchr(slash + 1, '/');
+        }
+        window_plain_message_dialog_show_with_extra(TR_IMPERIUM_SHARED_TITLE, TR_IMPERIUM_SHARE_OK, shared_folder, 0);
+        return;
+    }
+    window_plain_message_dialog_show(TR_IMPERIUM_SHARED_TITLE, result == IMPERIUM_SHARE_FOLDER_IN_USE ?
+        TR_IMPERIUM_SHARE_FOLDER_IN_USE : TR_IMPERIUM_SHARE_FAILED, 1);
 }
 
 static void button_share(const generic_button *button)

@@ -96,8 +96,23 @@ typedef enum {
 typedef enum {
     IMPERIUM_OPEN_OK = 0,
     IMPERIUM_OPEN_OTHER_VERSION,  /**< Opened, but the realm was shared with another version of the game */
-    IMPERIUM_OPEN_NO_REALM
+    IMPERIUM_OPEN_NO_REALM,
+    IMPERIUM_OPEN_SEVERAL_REALMS  /**< The chosen folder holds several realms in folders of their own */
 } imperium_open_result;
+
+#define IMPERIUM_MAX_LISTED_REALMS 64
+
+/** What the list of realms shows about a realm. */
+typedef struct {
+    int id;
+    char name[IMPERIUM_NAME_MAX]; /**< UTF-8 */
+    int shared;
+    int reachable;                /**< Shared realm: its folder could be read */
+    int num_cities;
+    int year;
+    int month;
+    int last_played;              /**< Whether this realm was played last */
+} imperium_realm_summary;
 
 #define IMPERIUM_SHIPMENT_GOODS 3
 #define IMPERIUM_MESSAGE_MAX 200
@@ -136,9 +151,21 @@ int imperium_realm_can_continue(void);
 /**
  * Founds a new realm with Rome as its capital and starts playing Rome.
  * Afterwards the caller shows the city window.
+ * @param name_utf8 Name of the realm, or 0 for the default name
  * @return 1 on success
  */
-int imperium_realm_start_new(void);
+int imperium_realm_start_new(const char *name_utf8);
+
+/**
+ * Lists the realms of this computer and the shared realms it has opened, the realm played last first.
+ * @return The number of realms in the list
+ */
+int imperium_realm_list(imperium_realm_summary *list, int max_realms);
+
+/**
+ * Makes a realm the one played last, so that continuing goes on with it.
+ */
+void imperium_realm_select(int realm_id);
 
 /**
  * Loads the city that was played last in the realm that was played last.
@@ -266,11 +293,13 @@ int imperium_realm_last_is_shared(void);
 
 /**
  * Copies the realm of the current city into a shared folder. From then on the shared copy is played.
+ * An empty folder holds the realm itself, any other folder gets a new folder named after the realm.
  */
 imperium_share_result imperium_realm_share(const char *folder);
 
 /**
- * Opens the shared realm in the folder, without playing a city yet.
+ * Opens the shared realm in the folder, without playing a city yet. The folder may also be the one above
+ * the realm, or a folder inside it.
  */
 imperium_open_result imperium_realm_open_shared(const char *folder);
 
@@ -279,6 +308,11 @@ imperium_open_result imperium_realm_open_shared(const char *folder);
  * @return 1 on success
  */
 int imperium_realm_open_last_shared(void);
+
+/**
+ * The folder of the shared realm in memory (UTF-8, ends with a slash), or an empty text.
+ */
+const char *imperium_realm_shared_folder(void);
 
 /**
  * The shared realm that was opened, also when none of its cities is played.

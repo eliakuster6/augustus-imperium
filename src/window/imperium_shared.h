@@ -2,6 +2,7 @@
 #define WINDOW_IMPERIUM_SHARED_H
 
 #include "game/imperium/realm.h"
+#include "translation/translation.h"
 
 /**
  * Imperium: the cities of a shared realm and who plays them. A free city can be played from here.
@@ -25,9 +26,10 @@ void window_imperium_shared_notice_show(const imperium_notice *notice);
 void window_imperium_shared_with_player_name(void (*then)(void));
 
 /**
- * Lets the player choose the shared folder.
+ * Lets the player choose a folder for a shared realm.
+ * @param title_key Title of the folder dialog
  * @return The folder, or 0 if none was chosen. Shows a message if folders cannot be chosen on this system.
  */
-const char *window_imperium_shared_select_folder(void);
+const char *window_imperium_shared_select_folder(translation_key title_key);
 
 #endif // WINDOW_IMPERIUM_SHARED_H
