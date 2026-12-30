@@ -759,10 +759,14 @@ int imperium_realm_can_continue(void)
     return file_exists(city_save_path(data.realm.id, data.realm.current_city), NOT_LOCALIZED);
 }
 
-int imperium_realm_start_new(void)
+int imperium_realm_start_new(const char *name_utf8)
 {
     load_index();
     int realm_id = data.index.next_realm;
+    // never overwrite a realm whose index entry got lost
+    while (file_exists(realm_path(realm_id, REALM_FILE), NOT_LOCALIZED)) {
+        realm_id++;
+    }
     if (!create_realm_directory(realm_id)) {
         log_error("Imperium: unable to create the realm folder", realm_path(realm_id, ""), 0);
         return 0;
@@ -772,7 +776,11 @@ int imperium_realm_start_new(void)
     memset(realm, 0, sizeof(imperium_realm));
     data.loaded_realm_id = 0;
     realm->id = realm_id;
-    encoding_to_utf8(translation_for(TR_IMPERIUM_REALM_DEFAULT_NAME), realm->name, IMPERIUM_NAME_MAX, 0);
+    if (name_utf8 && *name_utf8) {
+        snprintf(realm->name, IMPERIUM_NAME_MAX, "%s", name_utf8);
+    } else {
+        encoding_to_utf8(translation_for(TR_IMPERIUM_REALM_DEFAULT_NAME), realm->name, IMPERIUM_NAME_MAX, 0);
+    }
     realm->current_city = 1;
     realm->num_cities = 1;
 
@@ -1316,15 +1324,162 @@ int imperium_realm_last_is_shared(void)
     return data.index.last_realm > 0 && find_shared(data.index.last_realm) != 0;
 }
 
+// --- finding and preparing shared folders ---
+
+static int has_realm_file(const char *folder)
+{
+    return imperium_shared_file_exists(imperium_shared_path(folder, REALM_FILE));
+}
+
+static struct {
+    char base[FILE_NAME_MAX];
+    char found[FILE_NAME_MAX];
+    int realms;
+    int entries;
+} folder_search;
+
+static int search_sub_folder(const char *name, long modified)
+{
+    (void) modified;
+    char candidate[FILE_NAME_MAX];
+    snprintf(candidate, FILE_NAME_MAX, "%s%s/", folder_search.base, name);
+    if (has_realm_file(candidate)) {
+        if (!folder_search.realms) {
+            snprintf(folder_search.found, FILE_NAME_MAX, "%s", candidate);
+        }
+        folder_search.realms++;
+    }
+    return LIST_CONTINUE;
+}
+
+/** The folder above a folder that ends with a slash, or an empty text for the root. */
+static void parent_folder(const char *folder, char *dst)
+{
+    snprintf(dst, FILE_NAME_MAX, "%s", folder);
+    size_t length = strlen(dst);
+    if (length && dst[length - 1] == '/') {
+        dst[--length] = 0;
+    }
+    char *slash = strrchr(dst, '/');
+    if (slash) {
+        slash[1] = 0;
+    } else {
+        dst[0] = 0;
+    }
+}
+
+/**
+ * Finds the realm a player means when choosing a folder: the folder itself, the folder of the realm when a
+ * folder inside it was chosen (e.g. "cities"), or the only realm in a folder below the chosen one.
+ * @param dst Filled with the folder of the realm, normalized
+ * @return The number of realms found: 0, 1 or more
+ */
+static int find_realm_folder(const char *chosen, char *dst)
+{
+    normalize_folder(chosen, dst);
+    if (has_realm_file(dst)) {
+        return 1;
+    }
+    char parent[FILE_NAME_MAX];
+    parent_folder(dst, parent);
+    if (parent[0] && has_realm_file(parent)) {
+        snprintf(dst, FILE_NAME_MAX, "%s", parent);
+        return 1;
+    }
+    snprintf(folder_search.base, FILE_NAME_MAX, "%s", dst);
+    folder_search.realms = 0;
+    platform_file_manager_list_directory_contents(dst, TYPE_DIR, 0, search_sub_folder);
+    if (folder_search.realms == 1) {
+        snprintf(dst, FILE_NAME_MAX, "%s", folder_search.found);
+    }
+    return folder_search.realms;
+}
+
+static int count_entry(const char *name, long modified)
+{
+    (void) modified;
+    // files that the operating system puts into every folder do not count
+    if (name[0] != '.' && platform_file_manager_compare_filename(name, "desktop.ini") != 0) {
+        folder_search.entries++;
+    }
+    return LIST_CONTINUE;
+}
+
+static int folder_is_empty(const char *folder)
+{
+    folder_search.entries = 0;
+    platform_file_manager_list_directory_contents(folder, TYPE_FILE | TYPE_DIR, 0, count_entry);
+    return folder_search.entries == 0;
+}
+
+/** A name for the folder of the realm: its name without the characters that folder names cannot hold. */
+static void realm_folder_name(char *dst, size_t dst_size)
+{
+    size_t length = 0;
+    for (const char *c = data.realm.name; *c && length + 1 < dst_size; c++) {
+        if ((unsigned char) *c >= 0x20 && !strchr("/\\:*?\"<>|", *c)) {
+            dst[length++] = *c;
+        }
+    }
+    // Windows does not allow spaces or dots at the end
+    while (length && (dst[length - 1] == ' ' || dst[length - 1] == '.')) {
+        length--;
+    }
+    dst[length] = 0;
+    if (!length) {
+        snprintf(dst, dst_size, "Imperium");
+    }
+}
+
+/**
+ * The folder the realm is shared in: the chosen folder if it is empty, otherwise a new folder inside it
+ * that is named after the realm. So a realm never mixes with the other files of a cloud folder.
+ * @param chosen Normalized folder chosen by the player
+ * @return 1 if dst holds an empty folder that exists
+ */
+static int prepare_share_folder(const char *chosen, char *dst)
+{
+    if (folder_is_empty(chosen)) {
+        snprintf(dst, FILE_NAME_MAX, "%s", chosen);
+        return 1;
+    }
+    char base_name[IMPERIUM_NAME_MAX];
+    realm_folder_name(base_name, sizeof(base_name));
+    for (int number = 1; number < 100; number++) {
+        char name[IMPERIUM_NAME_MAX + 8];
+        if (number == 1) {
+            snprintf(name, sizeof(name), "%s", base_name);
+        } else {
+            snprintf(name, sizeof(name), "%s %d", base_name, number);
+        }
+        char folder[FILE_NAME_MAX];
+        snprintf(folder, FILE_NAME_MAX, "%s%s/", chosen, name);
+        if (has_realm_file(folder)) {
+            continue;
+        }
+        platform_file_manager_create_directory(name, chosen, 1);
+        if (folder_is_empty(folder) && imperium_shared_create_folders(folder)) {
+            snprintf(dst, FILE_NAME_MAX, "%s", folder);
+            return 1;
+        }
+    }
+    return 0;
+}
+
 imperium_share_result imperium_realm_share(const char *folder)
 {
     if (!imperium_realm_get_current() || data.realm.shared || !imperium_realm_player_name()[0]) {
         return IMPERIUM_SHARE_NOT_POSSIBLE;
     }
-    char normalized[FILE_NAME_MAX];
-    normalize_folder(folder, normalized);
-    if (imperium_shared_file_exists(imperium_shared_path(normalized, REALM_FILE))) {
+    char chosen[FILE_NAME_MAX];
+    normalize_folder(folder, chosen);
+    if (has_realm_file(chosen)) {
         return IMPERIUM_SHARE_FOLDER_IN_USE;
+    }
+    char normalized[FILE_NAME_MAX];
+    if (!prepare_share_folder(chosen, normalized)) {
+        log_error("Imperium: unable to create a folder for the realm in", chosen, 0);
+        return IMPERIUM_SHARE_FAILED;
     }
     // the local realm gets the newest state of the current city first
     if (!imperium_realm_save_current_city() || !imperium_shared_create_folders(normalized)) {
@@ -1370,7 +1525,15 @@ imperium_share_result imperium_realm_share(const char *folder)
 imperium_open_result imperium_realm_open_shared(const char *folder)
 {
     char normalized[FILE_NAME_MAX];
-    normalize_folder(folder, normalized);
+    int realms = find_realm_folder(folder, normalized);
+    if (realms > 1) {
+        return IMPERIUM_OPEN_SEVERAL_REALMS;
+    }
+    if (!realms) {
+        log_error("Imperium: no shared realm in", normalized, 0);
+        return IMPERIUM_OPEN_NO_REALM;
+    }
+    log_info("Imperium: opening the shared realm in", normalized, 0);
     memset(&data.realm, 0, sizeof(data.realm));
     data.loaded_realm_id = 0;
     if (!parse_file(imperium_shared_path(normalized, REALM_FILE), REALM_ELEMENTS, 3) || data.realm.id <= 0) {
@@ -1392,6 +1555,115 @@ int imperium_realm_open_last_shared(void)
     load_index();
     const shared_entry *entry = find_shared(data.index.last_realm);
     return entry && load_shared_realm(entry) && data.realm.num_cities > 0;
+}
+
+const char *imperium_realm_shared_folder(void)
+{
+    const shared_entry *entry = data.realm.shared ? find_shared(data.realm.id) : 0;
+    return entry ? entry->folder : "";
+}
+
+// --- list of all realms ---
+
+static struct {
+    int ids[IMPERIUM_MAX_LISTED_REALMS];
+    int count;
+} local_listing;
+
+static int list_local_realm(const char *name, long modified)
+{
+    (void) modified;
+    int id = 0;
+    char rest = 0;
+    if (local_listing.count < IMPERIUM_MAX_LISTED_REALMS && sscanf(name, "realm%d%c", &id, &rest) == 1 && id > 0) {
+        local_listing.ids[local_listing.count++] = id;
+    }
+    return LIST_CONTINUE;
+}
+
+static void fill_summary(imperium_realm_summary *summary, int id, int shared)
+{
+    memset(summary, 0, sizeof(imperium_realm_summary));
+    summary->id = id;
+    summary->shared = shared;
+    summary->reachable = 1;
+    snprintf(summary->name, IMPERIUM_NAME_MAX, "%s", data.realm.name);
+    summary->num_cities = data.realm.num_cities;
+    summary->year = data.realm.year;
+    summary->month = data.realm.month;
+}
+
+static int compare_summaries(const void *a, const void *b)
+{
+    const imperium_realm_summary *sa = a;
+    const imperium_realm_summary *sb = b;
+    if (sa->last_played != sb->last_played) {
+        return sb->last_played - sa->last_played;
+    }
+    int names = strcmp(sa->name, sb->name);
+    if (names) {
+        return names;
+    }
+    return sa->id < sb->id ? -1 : sa->id > sb->id;
+}
+
+int imperium_realm_list(imperium_realm_summary *list, int max_realms)
+{
+    // reading the realms goes through the realm in memory
+    static imperium_realm backup;
+    backup = data.realm;
+    int backup_loaded = data.loaded_realm_id;
+    load_index();
+
+    int count = 0;
+    local_listing.count = 0;
+    char dir[FILE_NAME_MAX];
+    snprintf(dir, FILE_NAME_MAX, "%simperium", savegame_dir());
+    platform_file_manager_list_directory_contents(dir, TYPE_DIR, 0, list_local_realm);
+    for (int i = 0; i < local_listing.count && count < max_realms; i++) {
+        int id = local_listing.ids[i];
+        memset(&data.realm, 0, sizeof(data.realm));
+        if (find_shared(id) || !parse_file(realm_path(id, REALM_FILE), REALM_ELEMENTS, 3) ||
+            !data.realm.num_cities) {
+            continue;
+        }
+        fill_summary(&list[count++], id, 0);
+    }
+    for (int i = 0; i < data.shared.num_realms && count < max_realms; i++) {
+        const shared_entry *entry = &data.shared.realms[i];
+        imperium_realm_summary *summary = &list[count++];
+        if (load_shared_realm(entry) && data.realm.num_cities) {
+            fill_summary(summary, entry->id, 1);
+            continue;
+        }
+        // the folder is gone or not reachable right now: show its name
+        memset(summary, 0, sizeof(imperium_realm_summary));
+        summary->id = entry->id;
+        summary->shared = 1;
+        char folder[FILE_NAME_MAX];
+        snprintf(folder, FILE_NAME_MAX, "%s", entry->folder);
+        size_t length = strlen(folder);
+        if (length && folder[length - 1] == '/') {
+            folder[length - 1] = 0;
+        }
+        const char *slash = strrchr(folder, '/');
+        snprintf(summary->name, IMPERIUM_NAME_MAX, "%s", slash ? slash + 1 : folder);
+    }
+    for (int i = 0; i < count; i++) {
+        list[i].last_played = list[i].id == data.index.last_realm;
+    }
+    qsort(list, count, sizeof(imperium_realm_summary), compare_summaries);
+
+    data.realm = backup;
+    data.loaded_realm_id = backup_loaded;
+    return count;
+}
+
+void imperium_realm_select(int realm_id)
+{
+    load_index();
+    data.index.last_realm = realm_id;
+    save_index();
 }
 
 const imperium_realm *imperium_realm_get_shared(void)
