@@ -87,11 +87,11 @@ static void apply_settings(imperium_terrain_type type, imperium_map_size size, i
     scenario_editor_update_brief_description(translation_for(imperium_terrain_name(type)));
 }
 
-static int write_scenario(imperium_terrain_type type, imperium_map_size size, uint32_t seed, int start_year,
-    enemy_type_t enemy)
+static int write_scenario(imperium_terrain_type type, imperium_map_size size, uint32_t seed, int variant,
+    int start_year, enemy_type_t enemy)
 {
     int width = size == IMPERIUM_MAP_SIZE_CAPITAL ? 160 : 100;
-    if (!map_generator_generate(type, seed, width, width, &layout)) {
+    if (!map_generator_generate(type, seed, variant, width, width, &layout)) {
         log_error("Imperium: unable to generate a map for terrain", 0, type);
         return 0;
     }
@@ -103,10 +103,10 @@ static int write_scenario(imperium_terrain_type type, imperium_map_size size, ui
     return game_file_editor_write_scenario(dir_append_location(RANDOM_MAP_FILE, PATH_LOCATION_SCENARIO));
 }
 
-int imperium_random_map_start(imperium_terrain_type type, imperium_map_size size, uint32_t seed, int start_year,
-    enemy_type_t enemy)
+int imperium_random_map_start(imperium_terrain_type type, imperium_map_size size, uint32_t seed, int variant,
+    int start_year, enemy_type_t enemy)
 {
-    if (!write_scenario(type, size, seed, start_year, enemy)) {
+    if (!write_scenario(type, size, seed, variant, start_year, enemy)) {
         return 0;
     }
     scenario_settings_init();
