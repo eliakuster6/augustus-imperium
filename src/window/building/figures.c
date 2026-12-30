@@ -11,6 +11,7 @@
 #include "city/view.h"
 #include "core/config.h"
 #include "empire/city.h"
+#include "figure/enemy_variant.h"
 #include "figure/figure.h"
 #include "figure/formation.h"
 #include "figure/phrase.h"
@@ -355,9 +356,11 @@ static void draw_trader(building_info_context *c, figure *f)
 
 static void draw_enemy(building_info_context *c, figure *f)
 {
-    int image_id = FIGURE_TYPE_TO_BIG_FIGURE_IMAGE[f->type];
     int enemy_type = formation_get(f->formation_id)->enemy_type;
-    switch (f->type) {
+    // Imperium: new enemy types show the portrait of the type whose sprites they use
+    figure_type look_alike = figure_enemy_variant_look_alike(f->type, enemy_type);
+    int image_id = FIGURE_TYPE_TO_BIG_FIGURE_IMAGE[look_alike];
+    switch (look_alike) {
         case FIGURE_ENEMY43_SPEAR:
             switch (enemy_type) {
                 case ENEMY_5_PERGAMUM: image_id = 44; break;
@@ -726,7 +729,7 @@ static void draw_figure_info(building_info_context *c, int figure_id)
     if (type == FIGURE_TRADE_CARAVAN || type == FIGURE_TRADE_CARAVAN_DONKEY ||
         type == FIGURE_TRADE_SHIP || type == FIGURE_NATIVE_TRADER) {
         draw_trader(c, f);
-    } else if (type >= FIGURE_ENEMY43_SPEAR && type <= FIGURE_ENEMY53_AXE) {
+    } else if ((type >= FIGURE_ENEMY43_SPEAR && type <= FIGURE_ENEMY53_AXE) || figure_enemy_is_variant(type)) {
         draw_enemy(c, f);
     } else if (type == FIGURE_FISHING_BOAT) {
         draw_boat(c, f);

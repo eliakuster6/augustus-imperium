@@ -6,6 +6,7 @@
 
 #include "core/dir.h"
 #include "core/random.h"
+#include "figure/enemy_variant.h"
 #include "figure/figure.h"
 #include "graphics/lang_text.h"
 #include "graphics/panel.h"
@@ -56,7 +57,8 @@ void window_building_draw_terrain(building_info_context *c)
         }
         if (c->figure.count > 0 && c->figure.figure_ids[c->figure.selected_index]) {
             figure *f = figure_get(c->figure.figure_ids[c->figure.selected_index]);
-            if (f->type < FIGURE_SHIPWRECK || (f->type >= FIGURE_NEW_TYPES && f->type < FIGURE_TYPE_MAX)) {
+            if (f->type < FIGURE_SHIPWRECK || (f->type >= FIGURE_NEW_TYPES && f->type < FIGURE_TYPE_MAX &&
+                !figure_enemy_is_variant(f->type))) {
                 c->help_id = 42;
             } else {
                 c->help_id = 330;

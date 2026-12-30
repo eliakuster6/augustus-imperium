@@ -128,6 +128,9 @@ static void (*figure_action_callbacks[])(figure *f) = {
     figure_plebian_action,
     figure_dog_action,
     figure_supplier_action,
+    figure_enemy_variant_action, // 100 Imperium: shield wall
+    figure_enemy_variant_action, // cataphract
+    figure_enemy_variant_action, // slinger
 };
 
 void figure_action_handle(void)

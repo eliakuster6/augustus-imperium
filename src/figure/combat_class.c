@@ -26,6 +26,7 @@ combat_class combat_class_for(figure_type type, int specialization)
         case FIGURE_ENEMY53_AXE:
         case FIGURE_ENEMY54_GLADIATOR:
         case FIGURE_ENEMY_CAESAR_LEGIONARY:
+        case FIGURE_ENEMY_SHIELD_WALL:
             return COMBAT_CLASS_FOOT;
         case FIGURE_ENEMY43_SPEAR:
         case FIGURE_ENEMY51_SPEAR:
@@ -33,11 +34,13 @@ combat_class combat_class_for(figure_type type, int specialization)
         case FIGURE_FORT_MOUNTED:
         case FIGURE_ENEMY_CAESAR_MOUNTED:
         case FIGURE_ENEMY52_MOUNTED_ARCHER:
+        case FIGURE_ENEMY_CATAPHRACT:
             return COMBAT_CLASS_CAVALRY;
         case FIGURE_FORT_JAVELIN:
         case FIGURE_FORT_ARCHER:
         case FIGURE_TOWER_SENTRY:
         case FIGURE_ENEMY_CAESAR_JAVELIN:
+        case FIGURE_ENEMY_SLINGER:
             return COMBAT_CLASS_RANGED;
         case FIGURE_ENEMY46_CAMEL:
         case FIGURE_ENEMY47_ELEPHANT:
