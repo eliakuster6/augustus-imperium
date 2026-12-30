@@ -15,6 +15,7 @@ Two parts:
 ```sh
 cmake -S . -B build -DIMPERIUM_AGENT_API=ON
 cmake --build build -j
+ln -s ../res/assets build/assets   # the game looks for its extra assets next to the executable
 ```
 
 ## Run the MCP server
