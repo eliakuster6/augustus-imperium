@@ -67,4 +67,9 @@ void city_emperor_force_attack(int size);
 
 void city_emperor_decrement_personal_savings(int amount);
 
+/**
+ * Imperium: whether Caesar has announced his punitive army and it has not arrived yet
+ */
+int city_emperor_caesar_army_coming(void);
+
 #endif // CITY_EMPEROR_H

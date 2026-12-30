@@ -410,6 +410,24 @@ void load_augustus_messages(void)
     set_message_parameters(m, TR_IMPERIUM_MESSAGE_TITLE_WAR_LOST,
         TR_IMPERIUM_MESSAGE_TEXT_WAR_LOST, 1, MESSAGE_TYPE_GENERAL);
     i += 1;
+
+    // Imperium: MESSAGE_IMPERIUM_MUTINY = 180
+    m = &data.message_entries[i];
+    set_message_parameters(m, TR_IMPERIUM_MESSAGE_TITLE_MUTINY,
+        TR_IMPERIUM_MESSAGE_TEXT_MUTINY, 1, MESSAGE_TYPE_DISASTER);
+    i += 1;
+
+    // Imperium: MESSAGE_IMPERIUM_RAIDERS_DRIVEN_OFF = 181
+    m = &data.message_entries[i];
+    set_message_parameters(m, TR_IMPERIUM_MESSAGE_TITLE_RAIDERS_DRIVEN_OFF,
+        TR_IMPERIUM_MESSAGE_TEXT_RAIDERS_DRIVEN_OFF, 0, MESSAGE_TYPE_GENERAL);
+    i += 1;
+
+    // Imperium: MESSAGE_IMPERIUM_MUTINY_CRUSHED = 182
+    m = &data.message_entries[i];
+    set_message_parameters(m, TR_IMPERIUM_MESSAGE_TITLE_MUTINY_CRUSHED,
+        TR_IMPERIUM_MESSAGE_TEXT_MUTINY_CRUSHED, 0, MESSAGE_TYPE_GENERAL);
+    i += 1;
   
 }
 

@@ -473,6 +473,8 @@ set(GAME_FILES
     ${PROJECT_SOURCE_DIR}/src/game/campaign/xml.c
     ${PROJECT_SOURCE_DIR}/src/game/imperium/map_generator.c
     ${PROJECT_SOURCE_DIR}/src/game/imperium/outpost.c
+    ${PROJECT_SOURCE_DIR}/src/game/imperium/raid.c
+    ${PROJECT_SOURCE_DIR}/src/game/imperium/raid_rules.c
     ${PROJECT_SOURCE_DIR}/src/game/imperium/random_map.c
     ${PROJECT_SOURCE_DIR}/src/game/imperium/realm.c
     ${PROJECT_SOURCE_DIR}/src/game/imperium/shared_realm.c
