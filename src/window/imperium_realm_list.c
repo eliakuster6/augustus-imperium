@@ -1,0 +1,226 @@
+#include "imperium_realm_list.h"
+
+#include "core/encoding.h"
+#include "core/image_group.h"
+#include "core/string.h"
+#include "game/imperium/realm.h"
+#include "graphics/button.h"
+#include "graphics/generic_button.h"
+#include "graphics/graphics.h"
+#include "graphics/image.h"
+#include "graphics/lang_text.h"
+#include "graphics/panel.h"
+#include "graphics/text.h"
+#include "graphics/window.h"
+#include "input/input.h"
+#include "translation/translation.h"
+#include "window/imperium_menu.h"
+#include "window/plain_message_dialog.h"
+
+#define ROW_HEIGHT 20
+#define TABLE_Y 108
+#define COLUMN_NAME 60
+#define NAME_WIDTH 182
+#define COLUMN_WHERE 250
+#define COLUMN_CITIES 360
+#define COLUMN_DATE 410
+#define COLUMN_LOAD 496
+#define LOAD_WIDTH 84
+#define ROWS_PER_PAGE 11
+#define BOTTOM_Y 424
+
+#define BUTTON_BACK (ROWS_PER_PAGE + 1)
+#define BUTTON_PREVIOUS (ROWS_PER_PAGE + 2)
+#define BUTTON_NEXT (ROWS_PER_PAGE + 3)
+#define NUM_BUTTONS (ROWS_PER_PAGE + 3)
+
+static void button_load(const generic_button *button);
+static void button_back(const generic_button *button);
+static void button_page(const generic_button *button);
+
+static generic_button buttons[NUM_BUTTONS];
+
+static struct {
+    unsigned int focus_button_id;
+    int page;
+    imperium_realm_summary realms[IMPERIUM_MAX_LISTED_REALMS];
+    int num_realms;
+} data;
+
+static void init_buttons(void)
+{
+    for (int i = 0; i < ROWS_PER_PAGE; i++) {
+        generic_button *b = &buttons[i];
+        b->x = COLUMN_LOAD;
+        b->y = TABLE_Y + i * ROW_HEIGHT - 3;
+        b->width = LOAD_WIDTH;
+        b->height = ROW_HEIGHT - 2;
+        b->left_click_handler = button_load;
+        b->parameter1 = i;
+    }
+    generic_button *back = &buttons[BUTTON_BACK - 1];
+    back->x = 220;
+    back->y = BOTTOM_Y;
+    back->width = 200;
+    back->height = 20;
+    back->left_click_handler = button_back;
+    for (int i = 0; i < 2; i++) {
+        generic_button *b = &buttons[BUTTON_PREVIOUS - 1 + i];
+        b->x = 516 + i * 32;
+        b->y = 338;
+        b->width = 28;
+        b->height = 18;
+        b->left_click_handler = button_page;
+        b->parameter1 = i ? 1 : -1;
+    }
+}
+
+static int num_pages(void)
+{
+    int pages = (data.num_realms + ROWS_PER_PAGE - 1) / ROWS_PER_PAGE;
+    return pages < 1 ? 1 : pages;
+}
+
+static void draw_background(void)
+{
+    image_draw_fullscreen_background(image_group(GROUP_INTERMEZZO_BACKGROUND));
+}
+
+static void draw_row(const imperium_realm_summary *realm, int row)
+{
+    int y = TABLE_Y + row * ROW_HEIGHT;
+    font_t font = realm->last_played ? FONT_NORMAL_GREEN : FONT_NORMAL_WHITE;
+    uint8_t name[IMPERIUM_NAME_MAX];
+    encoding_from_utf8(realm->name, name, IMPERIUM_NAME_MAX);
+    text_draw_ellipsized(name, COLUMN_NAME, y, NAME_WIDTH, font, 0);
+    text_draw(translation_for(realm->shared ? TR_IMPERIUM_LOAD_SHARED : TR_IMPERIUM_LOAD_LOCAL),
+        COLUMN_WHERE, y, font, 0);
+
+    const generic_button *b = &buttons[row];
+    button_border_draw(b->x, b->y, b->width, b->height, data.focus_button_id == (unsigned int) row + 1);
+    if (!realm->reachable) {
+        text_draw_centered(translation_for(TR_IMPERIUM_LOAD_UNREACHABLE), b->x, b->y + 4, b->width,
+            FONT_NORMAL_PLAIN, COLOR_FONT_LIGHT_GRAY);
+        return;
+    }
+    text_draw_number(realm->num_cities, '@', " ", COLUMN_CITIES, y, font, 0);
+    lang_text_draw_year(realm->year, COLUMN_DATE, y, font);
+    text_draw_centered(translation_for(TR_IMPERIUM_LOAD_PLAY), b->x, b->y + 4, b->width, FONT_NORMAL_WHITE, 0);
+}
+
+static void draw_foreground(void)
+{
+    graphics_in_dialog();
+
+    outer_panel_draw(32, 32, 36, 27);
+    text_draw_centered(translation_for(TR_IMPERIUM_LOAD_TITLE), 48, 46, 544, FONT_LARGE_BLACK, 0);
+
+    inner_panel_draw(48, 80, 34, 16);
+    text_draw(translation_for(TR_IMPERIUM_LOAD_NAME), COLUMN_NAME, 88, FONT_NORMAL_WHITE, 0);
+    text_draw(translation_for(TR_IMPERIUM_LOAD_WHERE), COLUMN_WHERE, 88, FONT_NORMAL_WHITE, 0);
+    text_draw(translation_for(TR_IMPERIUM_LOAD_CITIES), COLUMN_CITIES, 88, FONT_NORMAL_WHITE, 0);
+    text_draw(translation_for(TR_IMPERIUM_LOAD_DATE), COLUMN_DATE, 88, FONT_NORMAL_WHITE, 0);
+
+    if (!data.num_realms) {
+        text_draw_centered(translation_for(TR_IMPERIUM_LOAD_EMPTY), 48, TABLE_Y + ROW_HEIGHT, 544,
+            FONT_NORMAL_WHITE, 0);
+    }
+
+    int pages = num_pages();
+    if (data.page >= pages) {
+        data.page = pages - 1;
+    }
+    if (pages > 1) {
+        int width = text_draw_number(data.page + 1, '@', "/", 452, 343, FONT_NORMAL_BLACK, 0);
+        text_draw_number(pages, '@', "", 452 + width, 343, FONT_NORMAL_BLACK, 0);
+        for (int i = 0; i < 2; i++) {
+            const generic_button *b = &buttons[BUTTON_PREVIOUS - 1 + i];
+            button_border_draw(b->x, b->y, b->width, b->height,
+                data.focus_button_id == (unsigned int) (BUTTON_PREVIOUS + i));
+            text_draw_centered(string_from_ascii(i ? ">" : "<"), b->x, b->y + 4, b->width, FONT_NORMAL_BLACK, 0);
+        }
+    }
+
+    int first = data.page * ROWS_PER_PAGE;
+    for (int row = 0; row < ROWS_PER_PAGE && first + row < data.num_realms; row++) {
+        draw_row(&data.realms[first + row], row);
+    }
+
+    const generic_button *back = &buttons[BUTTON_BACK - 1];
+    button_border_draw(back->x, back->y, back->width, back->height, data.focus_button_id == BUTTON_BACK);
+    text_draw_centered(translation_for(TR_BUTTON_CANCEL), back->x, back->y + 5, back->width,
+        FONT_NORMAL_BLACK, 0);
+
+    graphics_reset_dialog();
+}
+
+static void handle_input(const mouse *m, const hotkeys *h)
+{
+    // only the rows that show a realm can be clicked
+    int first = data.page * ROWS_PER_PAGE;
+    int rows = data.num_realms - first;
+    if (rows > ROWS_PER_PAGE) {
+        rows = ROWS_PER_PAGE;
+    }
+    data.focus_button_id = 0;
+    const mouse *m_dialog = mouse_in_dialog(m);
+    unsigned int row_focus = 0;
+    if (rows > 0 && generic_buttons_handle_mouse(m_dialog, 0, 0, buttons, rows, &row_focus)) {
+        data.focus_button_id = row_focus;
+        return;
+    }
+    data.focus_button_id = row_focus;
+    unsigned int other_focus = 0;
+    int num_other = num_pages() > 1 ? 3 : 1;
+    int handled = generic_buttons_handle_mouse(m_dialog, 0, 0, &buttons[BUTTON_BACK - 1], num_other, &other_focus);
+    if (other_focus) {
+        data.focus_button_id = BUTTON_BACK - 1 + other_focus;
+    }
+    if (handled) {
+        return;
+    }
+    if (input_go_back_requested(m, h)) {
+        window_imperium_menu_show();
+    }
+}
+
+static void button_load(const generic_button *button)
+{
+    int index = data.page * ROWS_PER_PAGE + button->parameter1;
+    if (index >= data.num_realms) {
+        return;
+    }
+    const imperium_realm_summary *realm = &data.realms[index];
+    if (!realm->reachable) {
+        window_plain_message_dialog_show(TR_IMPERIUM_LOAD_TITLE, TR_IMPERIUM_LOAD_UNREACHABLE_TEXT, 1);
+        return;
+    }
+    imperium_realm_select(realm->id);
+    window_imperium_menu_play_last();
+}
+
+static void button_back(const generic_button *button)
+{
+    window_imperium_menu_show();
+}
+
+static void button_page(const generic_button *button)
+{
+    int pages = num_pages();
+    data.page = (data.page + button->parameter1 + pages) % pages;
+}
+
+void window_imperium_realm_list_show(void)
+{
+    init_buttons();
+    data.page = 0;
+    data.focus_button_id = 0;
+    data.num_realms = imperium_realm_list(data.realms, IMPERIUM_MAX_LISTED_REALMS);
+    window_type window = {
+        WINDOW_IMPERIUM_REALM_LIST,
+        draw_background,
+        draw_foreground,
+        handle_input
+    };
+    window_show(&window);
+}
