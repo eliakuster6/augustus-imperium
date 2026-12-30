@@ -168,6 +168,6 @@ Files to touch: `src/game/imperium/inbox.c`, `src/window/imperium_send.c`, `src/
 | Phase | Status |
 | --- | --- |
 | 1 Geteiltes Reich mit Sperren | PR offen |
-| 2 Provinzen und Tribut | offen |
+| 2 Provinzen und Tribut | PR offen |
 | 3 Lieferungen und Nachrichten | offen |
 | 4 Militärhilfe | offen |

@@ -205,6 +205,18 @@ const campaign_province *imperium_realm_province_get(int index);
 void imperium_realm_change_province(int city_id, int percent);
 
 /**
+ * Whether a city that is not played right now can be hit by a crisis: in a shared realm, nobody else plays it.
+ * @param city_id City id (scenario_id of the province)
+ */
+int imperium_realm_province_is_free(int city_id);
+
+/**
+ * By how much the deliveries of the provinces are divided: in a shared realm every player who plays right now
+ * gets the same part. 1 outside of a shared realm.
+ */
+int imperium_realm_delivery_share(void);
+
+/**
  * Called after the player saved the game anywhere: keeps the realm's own copy up to date.
  * @param filename File the game was saved to
  */

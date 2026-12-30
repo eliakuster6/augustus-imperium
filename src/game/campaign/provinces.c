@@ -400,6 +400,11 @@ static int send_recruits(int recruits)
     return sent;
 }
 
+static int delivery_share(void)
+{
+    return imperium_realm_is_active() ? imperium_realm_delivery_share() : 1;
+}
+
 static void deliver(void)
 {
     int num_provinces = campaign_provinces_count_active();
@@ -411,6 +416,12 @@ static void deliver(void)
         for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
             goods[r] += campaign_provinces_goods_per_delivery(province, r);
         }
+    }
+    // in a shared realm every player who plays right now gets the same part
+    int share = delivery_share();
+    tribute /= share;
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        goods[r] /= share;
     }
 
     int delivered_anything = 0;
@@ -429,7 +440,7 @@ static void deliver(void)
             delivered_anything = 1;
         }
     }
-    if (send_recruits(campaign_provinces_recruits_per_delivery()) > 0) {
+    if (send_recruits(campaign_provinces_recruits_per_delivery() / share) > 0) {
         delivered_anything = 1;
     }
     if (delivered_anything) {
@@ -539,6 +550,10 @@ static void start_crisis(void)
     }
     const campaign_province *province = campaign_provinces_get_active(random_between_from_stdlib(0, num_provinces));
     if (!province) {
+        return;
+    }
+    // a city that another player plays right now is safe: its real simulation decides
+    if (imperium_realm_is_active() && !imperium_realm_province_is_free(province->scenario_id)) {
         return;
     }
     int gold = 200 + province->population / 10;
