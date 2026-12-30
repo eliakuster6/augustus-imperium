@@ -2643,6 +2643,8 @@ static translation_string all_strings[] = {
     {TR_IMPERIUM_GENERAL_EFFECT_INSPIRING, "Höhere maximale Moral"},
     {TR_IMPERIUM_GENERAL_EFFECT_SIEGE_EXPERT, "Zerstört feindliche Katapulte schnell"},
     {TR_IMPERIUM_REALM_TERRAIN_OF, "Vor- und Nachteile des Geländes von "},
+    {TR_IMPERIUM_WORKFORCE, "Personal"},
+    {TR_IMPERIUM_WORKFORCE_TOOLTIP, "Klicken Sie, um die Zahl der Arbeiter zu ändern: 50 bis 200 % der normalen Belegschaft (Kornspeicher und Lagerhäuser ab 100 %). Mehr Arbeiter produzieren schneller, Kornspeicher und Lagerhäuser schicken ab 150 % einen zweiten Karrenschieber los. Die zusätzlichen Arbeiter fehlen anderswo in der Stadt."},
 };
 
 void translation_german(const translation_string **strings, int *num_strings)
