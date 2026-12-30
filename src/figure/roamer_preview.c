@@ -26,8 +26,6 @@ static struct {
 static figure_type building_type_to_figure_type(building_type type)
 {
     switch (type) {
-        case BUILDING_MARKET:
-            return FIGURE_MARKET_TRADER;
         case BUILDING_SENATE:
         case BUILDING_FORUM:
             return FIGURE_TAX_COLLECTOR;

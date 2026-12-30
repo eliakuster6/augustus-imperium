@@ -40,6 +40,13 @@ const uint8_t *window_building_dock_get_tooltip(building_info_context *c);
 
 const uint8_t *window_building_storage_resource_hover_tooltip(building_info_context *c);
 
+/**
+ * Imperium: market window with the distribution mode button.
+ */
+void window_building_market_draw_foreground(building_info_context *c);
+int window_building_handle_mouse_market(const mouse *m, building_info_context *c);
+void window_building_get_market_tooltip(int *translation);
+
 int window_building_handle_mouse_caravanserai(const mouse *m, building_info_context *c);
 void window_building_draw_caravanserai_foreground(building_info_context *c);
 void window_building_draw_caravanserai(building_info_context *c);

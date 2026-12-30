@@ -13,6 +13,7 @@
 #include "building/industry.h"
 #include "building/lighthouse.h"
 #include "building/maintenance.h"
+#include "building/market.h"
 #include "building/warehouse.h"
 #include "city/buildings.h"
 #include "city/culture.h"
@@ -157,7 +158,7 @@ static void advance_day(void)
 static void advance_tick(void)
 {
     // NB: these ticks are noop:
-    // 0, 10, 11, 13, 14, 15, 18, 26, 41
+    // 0, 10, 11, 14, 15, 18, 26, 41
     // max is 49
     switch (game_time_tick()) {
         case 1: city_gods_calculate_moods(1); break;
@@ -170,6 +171,7 @@ static void advance_tick(void)
         case 8: building_granaries_calculate_stocks(); break;
         case 9: city_buildings_update_plague(); break;
         case 12: house_service_decay_houses_covered(); break;
+        case 13: building_market_distribute_to_houses(); break; // after the decay, so houses_covered sticks
         case 16: city_resource_calculate_warehouse_stocks(); break;
         case 17: city_resource_calculate_food_stocks_and_supply_wheat(); break;
         case 19: building_dock_update_open_water_access(); break;

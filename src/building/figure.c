@@ -937,30 +937,10 @@ static void spawn_figure_market(building *b)
     map_point road;
     if (map_has_road_access(b->x, b->y, b->size, &road)) {
         spawn_labor_seeker(b, road.x, road.y, 50);
-        int pct_workers = worker_percentage(b);
-        int spawn_delay;
-        if (pct_workers >= 100) {
-            spawn_delay = 2;
-        } else if (pct_workers >= 75) {
-            spawn_delay = 5;
-        } else if (pct_workers >= 50) {
-            spawn_delay = 10;
-        } else if (pct_workers >= 25) {
-            spawn_delay = 20;
-        } else if (pct_workers >= 1) {
-            spawn_delay = 30;
-        } else {
+        if (b->num_workers <= 0) {
             return;
         }
-        // market trader
-        if (!has_figure_of_type(b, FIGURE_MARKET_TRADER)) {
-            b->figure_spawn_delay++;
-            if (b->figure_spawn_delay <= spawn_delay) {
-                return;
-            }
-            b->figure_spawn_delay = 0;
-            create_roaming_figure(b, road.x, road.y, FIGURE_MARKET_TRADER);
-        }
+        // Imperium: no market trader, the market hands out its goods itself (building_market_distribute_to_houses)
         // market supplier or labor seeker
         spawn_market_supplier(b, road.x, road.y);
     }

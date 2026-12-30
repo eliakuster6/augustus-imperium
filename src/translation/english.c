@@ -2619,6 +2619,12 @@ static translation_string all_strings[] = {
     {TR_IMPERIUM_SHARE_OK, "The realm now lives in the chosen folder. Share this folder with your fellow players in your cloud service (Dropbox, Google Drive, OneDrive). They open it in the Imperium menu with \"Open shared realm\"."},
     {TR_IMPERIUM_SHARE_FOLDER_IN_USE, "This folder already holds a realm. Please choose an empty folder."},
     {TR_IMPERIUM_SHARE_FAILED, "The realm could not be copied into the folder."},
+    {TR_IMPERIUM_MARKET_SUPPLIES, "Supplies "},
+    {TR_IMPERIUM_MARKET_HOUSES_NEED_COVERED, "houses, need covered: "},
+    {TR_IMPERIUM_MARKET_MODE, "Distribution:"},
+    {TR_IMPERIUM_MARKET_MODE_EVEN, "Even"},
+    {TR_IMPERIUM_MARKET_MODE_BY_LEVEL, "By house level"},
+    {TR_IMPERIUM_MARKET_MODE_TOOLTIP, "Click to change how the market shares its goods among the houses within 40 tiles. Even: if stock is short, every house gets the same share of what it is missing. By house level: the finest houses are filled first, the rest goes to the next level."},
 };
 
 void translation_english(const translation_string **strings, int *num_strings)

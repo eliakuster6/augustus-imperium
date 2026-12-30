@@ -904,7 +904,7 @@ static void draw_foreground(void)
             if (context.show_special_orders) {
                 window_building_draw_distributor_orders_foreground(&context);
             } else {
-                window_building_distributor_draw_foreground(&context);
+                window_building_market_draw_foreground(&context);
             }
         } else if (btype == BUILDING_TAVERN) {
             if (context.show_special_orders) {
@@ -1043,6 +1043,9 @@ static int handle_specific_building_info_mouse(const mouse *m)
                         return 1;
                     }
                 }
+                if (btype == BUILDING_MARKET) {
+                    return window_building_handle_mouse_market(m, &context);
+                }
                 return window_building_handle_mouse_distributor(m, &context);
             }
         } else if (building_type_is_roadblock(btype) == ROADBLOCK_STANDARD) {
@@ -1173,6 +1176,8 @@ static void get_tooltip(tooltip_context *c)
         }
     } else if (building_is_primary_product_producer(btype)) {
         window_building_primary_product_producer_stockpiling_tooltip(&translation);
+    } else if (btype == BUILDING_MARKET && context.type == BUILDING_INFO_BUILDING && !context.show_special_orders) {
+        window_building_get_market_tooltip(&translation);
     } else if (context.type == BUILDING_INFO_LEGION) {
         text_id = window_building_get_legion_info_tooltip_text(&context);
     } else if ((context.type == BUILDING_INFO_BUILDING && context.show_special_orders) || building_type_is_bridge(btype)) {
