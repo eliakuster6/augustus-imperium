@@ -11,6 +11,9 @@
 
 #define LOCK_FOLDER "locks"
 #define CITY_FOLDER "cities"
+#define INBOX_FOLDER "inbox"
+#define MAX_INBOX_ENTRIES 64
+#define INBOX_ENTRY_MAX 2048
 #define MAX_OBSERVED_LOCKS 64
 #define CLOCK_TOLERANCE_SECONDS 600
 #define LOCK_FILE_MAX 160
@@ -414,4 +417,117 @@ int imperium_shared_count_players(const char *folder)
         }
     }
     return num_players > 0 ? num_players : 1;
+}
+
+// --- inbox ---
+
+static struct {
+    char names[MAX_INBOX_ENTRIES][LOCK_FILE_MAX];
+    int num_names;
+    unsigned int counter;
+} inbox;
+
+static int list_inbox_file(const char *name, long modified)
+{
+    (void) modified;
+    if (inbox.num_names < MAX_INBOX_ENTRIES && strlen(name) < LOCK_FILE_MAX) {
+        snprintf(inbox.names[inbox.num_names++], LOCK_FILE_MAX, "%s", name);
+    }
+    return LIST_CONTINUE;
+}
+
+static int compare_names(const void *a, const void *b)
+{
+    return strcmp((const char *) a, (const char *) b);
+}
+
+static const char *inbox_folder(const char *folder, int city_id)
+{
+    char relative[64];
+    snprintf(relative, sizeof(relative), "%s/city%d", INBOX_FOLDER, city_id);
+    return imperium_shared_path(folder, relative);
+}
+
+int imperium_shared_inbox_put(const char *folder, int city_id, const char *player, const char *text)
+{
+    char relative[64];
+    snprintf(relative, sizeof(relative), "%s/city%d", INBOX_FOLDER, city_id);
+    if (!platform_file_manager_create_directory(relative, folder, 1)) {
+        log_error("Imperium: unable to create the inbox", folder, city_id);
+        return 0;
+    }
+    char player_file[IMPERIUM_PLAYER_NAME_MAX];
+    imperium_shared_player_file_name(player, player_file, sizeof(player_file));
+    char file[LOCK_FILE_MAX];
+    // the time first, so the names sort from old to new
+    snprintf(file, sizeof(file), "%s/city%d/%012lld-%s-%u.txt", INBOX_FOLDER, city_id, (long long) time(0),
+        player_file, ++inbox.counter);
+    return imperium_shared_write_file(imperium_shared_path(folder, file), (const uint8_t *) text, strlen(text));
+}
+
+void imperium_shared_inbox_read(const char *folder, int city_id, void (*callback)(const char *path, const char *text))
+{
+    char dir[FILE_NAME_MAX];
+    snprintf(dir, FILE_NAME_MAX, "%s", inbox_folder(folder, city_id));
+    inbox.num_names = 0;
+    platform_file_manager_list_directory_contents(dir, TYPE_FILE, "txt", list_inbox_file);
+    qsort(inbox.names, inbox.num_names, LOCK_FILE_MAX, compare_names);
+    int num_names = inbox.num_names;
+    static char names[MAX_INBOX_ENTRIES][LOCK_FILE_MAX];
+    memcpy(names, inbox.names, sizeof(names));
+    for (int i = 0; i < num_names; i++) {
+        char path[FILE_NAME_MAX];
+        snprintf(path, FILE_NAME_MAX, "%s/%s", dir, names[i]);
+        FILE *fp = file_open(path, "rb");
+        if (!fp) {
+            continue;
+        }
+        char text[INBOX_ENTRY_MAX];
+        size_t length = fread(text, 1, sizeof(text) - 1, fp);
+        file_close(fp);
+        text[length] = 0;
+        callback(path, text);
+    }
+}
+
+void imperium_shared_inbox_remove(const char *path)
+{
+    platform_file_manager_remove_file(path);
+}
+
+static const char *find_entry_value(const char *text, const char *key)
+{
+    size_t key_length = strlen(key);
+    const char *line = text;
+    while (line && *line) {
+        if (strncmp(line, key, key_length) == 0 && line[key_length] == '=') {
+            return line + key_length + 1;
+        }
+        line = strchr(line, '\n');
+        if (line) {
+            line++;
+        }
+    }
+    return 0;
+}
+
+int imperium_shared_entry_int(const char *text, const char *key, int default_value)
+{
+    const char *value = find_entry_value(text, key);
+    return value ? (int) strtol(value, 0, 10) : default_value;
+}
+
+int imperium_shared_entry_text(const char *text, const char *key, char *dst, size_t dst_size)
+{
+    const char *value = find_entry_value(text, key);
+    if (!value || !dst_size) {
+        return 0;
+    }
+    size_t length = strcspn(value, "\r\n");
+    if (length >= dst_size) {
+        length = dst_size - 1;
+    }
+    memcpy(dst, value, length);
+    dst[length] = 0;
+    return 1;
 }
