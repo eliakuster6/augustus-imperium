@@ -359,7 +359,7 @@ void figure_enemy45_sword_action(figure *f)
     formation *m = formation_get(f->formation_id);
     figure_image_increase_offset(f, 12);
     f->cart_image_id = 0;
-    f->speed_multiplier = 1;
+    f->speed_multiplier = figure_enemy_variant_speed(f->type, 1);
     enemy_action(f, m);
 
     int dir = get_direction(f);
@@ -463,7 +463,7 @@ void figure_enemy49_fast_sword_action(figure *f)
     formation *m = formation_get(f->formation_id);
     figure_image_increase_offset(f, 12);
     f->cart_image_id = 0;
-    f->speed_multiplier = 2;
+    f->speed_multiplier = figure_enemy_variant_speed(f->type, 2);
     enemy_action(f, m);
 
     int dir = get_direction(f);
@@ -506,7 +506,7 @@ void figure_enemy50_sword_action(figure *f)
     formation *m = formation_get(f->formation_id);
     figure_image_increase_offset(f, 12);
     f->cart_image_id = 0;
-    f->speed_multiplier = 1;
+    f->speed_multiplier = figure_enemy_variant_speed(f->type, 1);
     enemy_action(f, m);
 
     int dir = get_direction(f);
@@ -772,8 +772,5 @@ void figure_enemy_variant_action(figure *f)
         case FIGURE_ENEMY51_SPEAR: figure_enemy51_spear_action(f); break;
         case FIGURE_ENEMY52_MOUNTED_ARCHER: figure_enemy52_mounted_archer_action(f); break;
         default: figure_enemy44_sword_action(f); break;
-    }
-    if (f->type == FIGURE_ENEMY_SHIELD_WALL) {
-        f->speed_multiplier = 1; // the shield wall marches slowly, whoever it belongs to
     }
 }
