@@ -10,4 +10,10 @@ typedef enum {
 
 void graphics_save_screenshot(screenshot_type type);
 
+/**
+ * Saves a screenshot to the given file without showing a notice in the game.
+ * @return 1 on success, 0 on failure
+ */
+int graphics_save_screenshot_to_file(screenshot_type type, const char *filename);
+
 #endif // GRAPHICS_SCREENSHOT_H

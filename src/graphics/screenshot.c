@@ -44,6 +44,11 @@ static struct {
     spng_ctx *ctx;
 } screenshot;
 
+static struct {
+    const char *filename;
+    int saved;
+} file_request;
+
 static void image_free(void)
 {
     screenshot.width = 0;
@@ -93,6 +98,9 @@ static int image_create(int width, int height, int has_alpha_channel, int rows_i
 
 static const char *generate_filename(screenshot_type type)
 {
+    if (file_request.filename) {
+        return file_request.filename;
+    }
     char filename[FILE_NAME_MAX];
     time_t curtime = time(NULL);
     struct tm *loctime = localtime(&curtime);
@@ -217,6 +225,10 @@ static int image_write_canvas(void)
 
 static void show_saved_notice(const char *filename)
 {
+    file_request.saved = 1;
+    if (file_request.filename) {
+        return;
+    }
     uint8_t notice_text[FILE_NAME_MAX];
     const uint8_t *prefix = translation_for(TR_WARNING_SCREENSHOT_SAVED);
     string_copy(prefix, notice_text, FILE_NAME_MAX);
@@ -394,4 +406,13 @@ void graphics_save_screenshot(screenshot_type type)
             create_window_screenshot();
             return;
     }
+}
+
+int graphics_save_screenshot_to_file(screenshot_type type, const char *filename)
+{
+    file_request.filename = filename;
+    file_request.saved = 0;
+    graphics_save_screenshot(type);
+    file_request.filename = 0;
+    return file_request.saved;
 }
