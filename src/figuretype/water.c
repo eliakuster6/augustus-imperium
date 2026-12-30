@@ -11,6 +11,7 @@
 #include "figure/image.h"
 #include "figure/movement.h"
 #include "figure/route.h"
+#include "game/imperium/terrain_type.h"
 #include "map/figure.h"
 #include "map/grid.h"
 #include "map/water.h"
@@ -167,10 +168,15 @@ void figure_shipwreck_action(figure *f)
 
 static int fishing_boat_percentage_speed(void)
 {
-    if (building_monument_working(BUILDING_LIGHTHOUSE)) {
-        return 10;
-    }
-    return 0;
+    int percentage = building_monument_working(BUILDING_LIGHTHOUSE) ? 10 : 0;
+    // Imperium: fishing grounds of the terrain make the boats faster or slower
+    return percentage + imperium_terrain_current_production_bonus(RESOURCE_FISH);
+}
+
+/** Imperium: shortens (bonus) or lengthens (malus) the time a fishing boat spends fishing and waiting. */
+static int fishing_boat_ticks(int ticks)
+{
+    return ticks * 100 / (100 + imperium_terrain_current_production_bonus(RESOURCE_FISH));
 }
 
 void figure_fishing_boat_action(figure *f)
@@ -243,7 +249,7 @@ void figure_fishing_boat_action(figure *f)
             break;
         case FIGURE_ACTION_192_FISHING_BOAT_FISHING:
             f->wait_ticks++;
-            if (f->wait_ticks >= 200) {
+            if (f->wait_ticks >= fishing_boat_ticks(200)) {
                 f->wait_ticks = 0;
                 f->action_state = FIGURE_ACTION_195_FISHING_BOAT_RETURNING_WITH_FISH;
                 f->destination_x = f->source_x;
@@ -268,7 +274,7 @@ void figure_fishing_boat_action(figure *f)
         case FIGURE_ACTION_194_FISHING_BOAT_AT_WHARF:
             {
             int pct_workers = calc_percentage(b->num_workers, model_get_building(b->type)->laborers);
-            int max_wait_ticks = 5 * (102 - pct_workers);
+            int max_wait_ticks = fishing_boat_ticks(5 * (102 - pct_workers));
             if (b->data.industry.has_fish > 0) {
                 pct_workers = 0;
             }

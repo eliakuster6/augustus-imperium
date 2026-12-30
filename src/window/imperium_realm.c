@@ -32,7 +32,11 @@
 #define COLUMN_SWITCH 480
 #define SWITCH_WIDTH 96
 
-#define ROWS_PER_PAGE 13
+#define ROWS_PER_PAGE 11
+#define ROW_X 52
+#define ROW_WIDTH 536
+#define INFO_Y 358
+#define BOTTOM_Y 424
 
 #define BUTTON_FOUND (ROWS_PER_PAGE + 1)
 #define BUTTON_WAR (ROWS_PER_PAGE + 2)
@@ -52,13 +56,14 @@ static generic_button buttons[NUM_BUTTONS];
 static struct {
     unsigned int focus_button_id;
     int page;
+    int hover_index; /**< City row under the mouse, or -1 */
 } data;
 
 static void init_bottom_button(int id, int x, void (*handler)(const generic_button *))
 {
     generic_button *b = &buttons[id - 1];
     b->x = x;
-    b->y = 392;
+    b->y = BOTTOM_Y;
     b->width = 168;
     b->height = 20;
     b->left_click_handler = handler;
@@ -68,7 +73,7 @@ static void init_page_button(int id, int x, int direction)
 {
     generic_button *b = &buttons[id - 1];
     b->x = x;
-    b->y = 365;
+    b->y = 338;
     b->width = 28;
     b->height = 18;
     b->left_click_handler = button_page;
@@ -110,7 +115,7 @@ static void draw_page_button(int id, const char *text)
 {
     const generic_button *b = &buttons[id - 1];
     button_border_draw(b->x, b->y, b->width, b->height, data.focus_button_id == (unsigned int) id);
-    text_draw_centered(string_from_ascii(text), b->x, b->y + 4, b->width, FONT_NORMAL_WHITE, 0);
+    text_draw_centered(string_from_ascii(text), b->x, b->y + 4, b->width, FONT_NORMAL_BLACK, 0);
 }
 
 /** Pacification of an outpost, or the waves of a campaign in a war camp. */
@@ -170,11 +175,45 @@ static int can_switch(const imperium_realm *realm, int index)
     return realm && index < realm->num_cities && realm->cities[index].id != imperium_realm_current_city_id();
 }
 
+/** Advantages and disadvantages of the terrain of the city under the mouse, or of the current city. */
+static void draw_city_terrain(const imperium_realm *realm)
+{
+    const imperium_city *city = 0;
+    if (data.hover_index >= 0 && data.hover_index < realm->num_cities) {
+        city = &realm->cities[data.hover_index];
+    } else {
+        city = imperium_realm_current_city();
+    }
+    if (!city) {
+        return;
+    }
+    int width = text_draw(translation_for(TR_IMPERIUM_REALM_TERRAIN_OF), 56, INFO_Y, FONT_NORMAL_BLACK, 0);
+    uint8_t name[IMPERIUM_NAME_MAX];
+    encoding_from_utf8(city->name, name, IMPERIUM_NAME_MAX);
+    text_draw(name, 56 + width, INFO_Y, FONT_NORMAL_BLACK, 0);
+    text_draw_multiline(translation_for(imperium_terrain_description(city->terrain)), 56, INFO_Y + 18, 528, 0,
+        FONT_NORMAL_BLACK, 0);
+}
+
+static void update_hover(const mouse *m)
+{
+    data.hover_index = -1;
+    const imperium_realm *realm = imperium_realm_get_current();
+    if (!realm || m->x < ROW_X || m->x >= ROW_X + ROW_WIDTH || m->y < TABLE_Y - 4) {
+        return;
+    }
+    int row = (m->y - (TABLE_Y - 4)) / ROW_HEIGHT;
+    int index = data.page * ROWS_PER_PAGE + row;
+    if (row < ROWS_PER_PAGE && index < realm->num_cities) {
+        data.hover_index = index;
+    }
+}
+
 static void draw_foreground(void)
 {
     graphics_in_dialog();
 
-    outer_panel_draw(32, 32, 36, 25);
+    outer_panel_draw(32, 32, 36, 27);
     const imperium_realm *realm = imperium_realm_get_current();
     if (!realm) {
         graphics_reset_dialog();
@@ -185,7 +224,7 @@ static void draw_foreground(void)
     text_draw_centered(title, 48, 46, 544, FONT_LARGE_BLACK, 0);
     draw_city_state();
 
-    inner_panel_draw(48, 80, 34, 19);
+    inner_panel_draw(48, 80, 34, 16);
     text_draw(translation_for(TR_IMPERIUM_REALM_CITY), COLUMN_NAME, 88, FONT_NORMAL_WHITE, 0);
     text_draw(translation_for(TR_IMPERIUM_REALM_TERRAIN), COLUMN_TERRAIN, 88, FONT_NORMAL_WHITE, 0);
     text_draw(translation_for(TR_IMPERIUM_REALM_STATUS), COLUMN_STATUS, 88, FONT_NORMAL_WHITE, 0);
@@ -196,8 +235,8 @@ static void draw_foreground(void)
         data.page = pages - 1;
     }
     if (pages > 1) {
-        int width = text_draw_number(data.page + 1, '@', "/", 452, 370, FONT_NORMAL_WHITE, 0);
-        text_draw_number(pages, '@', "", 452 + width, 370, FONT_NORMAL_WHITE, 0);
+        int width = text_draw_number(data.page + 1, '@', "/", 452, 343, FONT_NORMAL_BLACK, 0);
+        text_draw_number(pages, '@', "", 452 + width, 343, FONT_NORMAL_BLACK, 0);
         draw_page_button(BUTTON_PREVIOUS, "<");
         draw_page_button(BUTTON_NEXT, ">");
     }
@@ -210,6 +249,9 @@ static void draw_foreground(void)
         int y = TABLE_Y + row * ROW_HEIGHT;
         int is_current = city->id == current_id;
         font_t font = is_current ? FONT_NORMAL_GREEN : FONT_NORMAL_WHITE;
+        if (i == data.hover_index && !is_current) {
+            button_border_draw(ROW_X, y - 4, ROW_WIDTH, ROW_HEIGHT - 1, 0);
+        }
         draw_utf8(city->name, COLUMN_NAME, y, font);
         text_draw(translation_for(imperium_terrain_name(city->terrain)), COLUMN_TERRAIN, y, font, 0);
         text_draw(translation_for(status_text(city->status)), COLUMN_STATUS, y, font, 0);
@@ -228,8 +270,10 @@ static void draw_foreground(void)
     for (int i = 0; i < campaign_provinces_count_active(); i++) {
         tribute += campaign_provinces_tribute_per_delivery(campaign_provinces_get_active(i));
     }
-    int width = text_draw(translation_for(TR_IMPERIUM_REALM_TRIBUTE), COLUMN_NAME, 370, FONT_NORMAL_WHITE, 0);
-    text_draw_number(tribute, '@', " Dn", COLUMN_NAME + width, 370, FONT_NORMAL_WHITE, 0);
+    int width = text_draw(translation_for(TR_IMPERIUM_REALM_TRIBUTE), 56, 343, FONT_NORMAL_BLACK, 0);
+    text_draw_number(tribute, '@', " Dn", 56 + width, 343, FONT_NORMAL_BLACK, 0);
+
+    draw_city_terrain(realm);
 
     draw_button(BUTTON_FOUND, TR_IMPERIUM_REALM_FOUND);
     draw_button(BUTTON_WAR, TR_IMPERIUM_REALM_WAR);
@@ -242,6 +286,7 @@ static void handle_input(const mouse *m, const hotkeys *h)
 {
     const imperium_realm *realm = imperium_realm_get_current();
     int num_buttons = realm && num_pages(realm) > 1 ? NUM_BUTTONS : BUTTON_CLOSE;
+    update_hover(mouse_in_dialog(m));
     if (generic_buttons_handle_mouse(mouse_in_dialog(m), 0, 0, buttons, num_buttons, &data.focus_button_id)) {
         return;
     }
@@ -294,6 +339,7 @@ static void button_close(const generic_button *button)
 void window_imperium_realm_show(void)
 {
     init_buttons();
+    data.hover_index = -1;
     window_type window = {
         WINDOW_IMPERIUM_REALM,
         window_advisors_draw_dialog_background,
