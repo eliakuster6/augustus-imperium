@@ -82,4 +82,10 @@ int campaign_provinces_crisis_scenario(void);
  */
 int campaign_provinces_deliver_goods(resource_type resource, int loads);
 
+/**
+ * Soldiers enter the current city at its entry and walk to legions that have room.
+ * @return Soldiers that found a legion
+ */
+int campaign_provinces_send_recruits(int recruits);
+
 #endif // GAME_CAMPAIGN_PROVINCES_H

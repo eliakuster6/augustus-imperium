@@ -170,4 +170,4 @@ Files to touch: `src/game/imperium/inbox.c`, `src/window/imperium_send.c`, `src/
 | 1 Geteiltes Reich mit Sperren | PR offen |
 | 2 Provinzen und Tribut | PR offen |
 | 3 Lieferungen und Nachrichten | PR offen |
-| 4 Militärhilfe | offen |
+| 4 Militärhilfe | PR offen |
