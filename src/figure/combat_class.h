@@ -2,6 +2,7 @@
 #define FIGURE_COMBAT_CLASS_H
 
 #include "figure/type.h"
+#include "translation/translation.h"
 
 // Imperium: combat classes give every soldier strengths and weaknesses against the others,
 // and formations of the own legions change how well they fight against each class.
@@ -72,5 +73,15 @@ int combat_class_specialization_missile_modifier(int specialization);
  * @param range The range of the unspecialized legion
  */
 int combat_class_specialization_missile_range(int specialization, int range);
+
+/**
+ * One line with the strengths and weaknesses of a class, 0 if none
+ */
+translation_key combat_class_text(combat_class c);
+
+/**
+ * One line with what a formation of the own legions is good and bad against, 0 if none
+ */
+translation_key combat_class_formation_text(int layout);
 
 #endif // FIGURE_COMBAT_CLASS_H
