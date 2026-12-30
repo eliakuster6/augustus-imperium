@@ -720,7 +720,7 @@ int scenario_invasion_start_from_caesar(int size)
     return 0;
 }
 
-int scenario_invasion_start_praetorians(int size)
+static int start_action_army(int enemy_type, int size, int invasion_point, formation_attack_enum attack_type)
 {
     if (game_cheat_disabled_invasions()) {
         return 0;
@@ -730,7 +730,25 @@ int scenario_invasion_start_praetorians(int size)
         data.last_action_army_id = ACTION_ARMY_ID_START;
     }
     enemy_army_clear(data.last_action_army_id);
-    return start_invasion(ENEMY_11_CAESAR, size, 0, FORMATION_ATTACK_BEST_BUILDINGS, data.last_action_army_id) > 0;
+    return start_invasion(enemy_type, size, invasion_point, attack_type, data.last_action_army_id);
+}
+
+int scenario_invasion_start_praetorians(int size)
+{
+    return start_action_army(ENEMY_11_CAESAR, size, 0, FORMATION_ATTACK_BEST_BUILDINGS) > 0;
+}
+
+int scenario_invasion_start_raid(int size)
+{
+    int enemy_type = ENEMY_ID_TO_ENEMY_TYPE[scenario.enemy_id];
+    // MAX_INVASION_POINTS: a random invasion point
+    int grid_offset = start_action_army(enemy_type, size, MAX_INVASION_POINTS, FORMATION_ATTACK_RANDOM);
+    if (grid_offset <= 0) {
+        return 0;
+    }
+    city_message_post(1, enemy_type > BARBARIAN_ENEMY_TYPE_MAX ? MESSAGE_ENEMY_ARMY_ATTACK : MESSAGE_BARBARIAN_ATTACK,
+        data.last_internal_invasion_id, grid_offset);
+    return 1;
 }
 
 void scenario_invasion_start_from_cheat(void)
