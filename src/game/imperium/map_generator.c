@@ -1,5 +1,8 @@
 #include "map_generator.h"
 
+#include "game/imperium/map_blueprints.h"
+#include "game/imperium/map_noise.h"
+
 #include <stdlib.h>
 #include <string.h>
 
@@ -8,17 +11,10 @@
 #define WATER_DISTANCE_MAX 6
 #define NO_COMPONENT 0
 
-/** Parameters of a terrain type. Fractions are shares of all tiles of the map. */
+/** Parameters of a terrain type that the blueprints leave open. */
 typedef struct {
-    float noise_scale;          /**< Size of hills and forests in tiles */
-    float water;                /**< Lakes: share of the lowest tiles that become water */
-    float rock;                 /**< Share of the highest land tiles that become rocks */
-    float tree;                 /**< Share of land tiles that become forest */
-    float meadow;               /**< Share of land tiles that become meadow (farm land) */
-    float shrub;                /**< Share of land tiles that become shrubs */
     float marsh;                /**< Chance that land next to water becomes marsh */
-    float fertility_near_water; /**< How strongly meadows gather at water, 0 to 1 */
-    float trees_near_water;     /**< How strongly trees gather at water, 0 to 1 */
+    int bank_width;             /**< Meadows reach this many tiles from the water */
     int invasion_points;
     int fish_points;
     int fish_radius;            /**< Water tiles around a fishing point */
@@ -26,15 +22,15 @@ typedef struct {
 } terrain_spec;
 
 static const terrain_spec SPECS[IMPERIUM_TERRAIN_MAX] = {
-    //                             scale  water  rock   tree   meadow shrub  marsh  fertW  treeW  inv fish rad herd
-    [IMPERIUM_TERRAIN_PLAIN]    = { 28.0f, 0.04f, 0.02f, 0.14f, 0.26f, 0.04f, 0.20f, 0.20f, 0.10f, 6, 2, 1, 2 },
-    [IMPERIUM_TERRAIN_RIVER]    = { 26.0f, 0.00f, 0.02f, 0.14f, 0.20f, 0.03f, 0.35f, 0.60f, 0.20f, 6, 3, 1, 1 },
-    [IMPERIUM_TERRAIN_COAST]    = { 26.0f, 0.00f, 0.03f, 0.13f, 0.17f, 0.04f, 0.10f, 0.20f, 0.10f, 6, 6, 2, 1 },
-    [IMPERIUM_TERRAIN_ISLAND]   = { 22.0f, 0.00f, 0.04f, 0.08f, 0.07f, 0.05f, 0.05f, 0.20f, 0.10f, 2, 6, 2, 1 },
-    [IMPERIUM_TERRAIN_FOREST]   = { 24.0f, 0.05f, 0.03f, 0.42f, 0.12f, 0.05f, 0.25f, 0.20f, 0.00f, 6, 2, 1, 2 },
-    [IMPERIUM_TERRAIN_MOUNTAIN] = { 18.0f, 0.02f, 0.30f, 0.16f, 0.08f, 0.05f, 0.00f, 0.30f, 0.00f, 4, 1, 1, 2 },
-    [IMPERIUM_TERRAIN_DESERT]   = { 30.0f, 0.02f, 0.07f, 0.02f, 0.05f, 0.05f, 0.00f, 1.00f, 1.00f, 6, 1, 1, 1 },
-    [IMPERIUM_TERRAIN_STEPPE]   = { 34.0f, 0.015f, 0.02f, 0.03f, 0.40f, 0.10f, 0.05f, 0.20f, 0.30f, 6, 1, 1, 4 }
+    //                             marsh  bank inv fish rad herd
+    [IMPERIUM_TERRAIN_PLAIN]    = { 0.20f, 3, 6, 2, 1, 2 },
+    [IMPERIUM_TERRAIN_RIVER]    = { 0.30f, 4, 6, 3, 1, 1 },
+    [IMPERIUM_TERRAIN_COAST]    = { 0.10f, 2, 6, 6, 2, 1 },
+    [IMPERIUM_TERRAIN_ISLAND]   = { 0.05f, 2, 2, 6, 2, 1 },
+    [IMPERIUM_TERRAIN_FOREST]   = { 0.25f, 2, 6, 2, 1, 2 },
+    [IMPERIUM_TERRAIN_MOUNTAIN] = { 0.00f, 2, 4, 1, 1, 2 },
+    [IMPERIUM_TERRAIN_DESERT]   = { 0.00f, 3, 6, 1, 1, 1 },
+    [IMPERIUM_TERRAIN_STEPPE]   = { 0.05f, 3, 6, 1, 1, 4 }
 };
 
 static struct {
@@ -44,12 +40,9 @@ static struct {
     int w;
     int h;
     uint32_t seed;
-    uint32_t rng;
-    float height[MAX_TILES];
-    float moisture[MAX_TILES];
-    float fertility[MAX_TILES];
-    float sort_buffer[MAX_TILES];
-    float score[MAX_TILES];
+    int blueprint;
+    int orientation;
+    map_random rng;
     int water_distance[MAX_TILES];
     int component[MAX_TILES];
     int component_size[MAX_TILES + 1];
@@ -57,77 +50,16 @@ static struct {
     int candidates[MAX_TILES];
 } g;
 
-// --- random numbers and noise ---
-
-static uint32_t hash3(uint32_t seed, int x, int y)
-{
-    uint32_t h = seed * 0x9E3779B1u ^ (uint32_t) x * 0x85EBCA77u ^ (uint32_t) y * 0xC2B2AE3Du;
-    h ^= h >> 15;
-    h *= 0x2C1B3C6Du;
-    h ^= h >> 12;
-    h *= 0x297A2D39u;
-    h ^= h >> 15;
-    return h;
-}
-
-static uint32_t next_random(void)
-{
-    uint32_t x = g.rng;
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
-    g.rng = x;
-    return x;
-}
+// --- random numbers ---
 
 static int random_below(int max)
 {
-    return max > 0 ? (int) (next_random() % (uint32_t) max) : 0;
+    return map_random_below(&g.rng, max);
 }
 
 static float random_unit(void)
 {
-    return (next_random() & 0xffffff) / (float) 0x1000000;
-}
-
-static float lattice(uint32_t seed, int x, int y)
-{
-    return (hash3(seed, x, y) & 0xffffff) / (float) 0x1000000;
-}
-
-static float smoothstep(float t)
-{
-    return t * t * (3.0f - 2.0f * t);
-}
-
-static float value_noise(uint32_t seed, float x, float y)
-{
-    int x0 = (int) x;
-    int y0 = (int) y;
-    float fx = smoothstep(x - x0);
-    float fy = smoothstep(y - y0);
-    float a = lattice(seed, x0, y0);
-    float b = lattice(seed, x0 + 1, y0);
-    float c = lattice(seed, x0, y0 + 1);
-    float d = lattice(seed, x0 + 1, y0 + 1);
-    float top = a + (b - a) * fx;
-    float bottom = c + (d - c) * fx;
-    return top + (bottom - top) * fy;
-}
-
-static float fractal_noise(uint32_t seed, int x, int y, float scale)
-{
-    float sum = 0.0f;
-    float total = 0.0f;
-    float amplitude = 1.0f;
-    float frequency = 1.0f / scale;
-    for (int octave = 0; octave < 4; octave++) {
-        sum += amplitude * value_noise(seed + octave * 1013u, x * frequency, y * frequency);
-        total += amplitude;
-        amplitude *= 0.5f;
-        frequency *= 2.0f;
-    }
-    return sum / total;
+    return map_random_unit(&g.rng);
 }
 
 // --- grid helpers ---
@@ -160,145 +92,6 @@ static uint8_t *tile(int x, int y)
 static int is_passable(int t)
 {
     return t != GEN_TILE_WATER && t != GEN_TILE_ROCK;
-}
-
-static int compare_floats_descending(const void *a, const void *b)
-{
-    float fa = *(const float *) a;
-    float fb = *(const float *) b;
-    return (fa < fb) - (fa > fb);
-}
-
-/**
- * Turns the best scoring GEN_TILE_LAND tiles into `type`, so that `share` of all map tiles are selected.
- * Ties at the threshold are only taken until the wanted number is reached.
- */
-static void set_tiles_above(const float *score, float share, map_generator_tile type)
-{
-    int count = 0;
-    for (int i = 0; i < g.w * g.h; i++) {
-        if (g.r->tiles[i] == GEN_TILE_LAND) {
-            g.sort_buffer[count++] = score[i];
-        }
-    }
-    int wanted = (int) (share * g.w * g.h);
-    if (wanted <= 0 || count == 0) {
-        return;
-    }
-    if (wanted > count) {
-        wanted = count;
-    }
-    qsort(g.sort_buffer, count, sizeof(float), compare_floats_descending);
-    float threshold = g.sort_buffer[wanted - 1];
-    int selected = 0;
-    for (int i = 0; i < g.w * g.h; i++) {
-        if (g.r->tiles[i] == GEN_TILE_LAND && score[i] > threshold) {
-            g.r->tiles[i] = type;
-            selected++;
-        }
-    }
-    for (int i = 0; i < g.w * g.h && selected < wanted; i++) {
-        if (g.r->tiles[i] == GEN_TILE_LAND && score[i] == threshold) {
-            g.r->tiles[i] = type;
-            selected++;
-        }
-    }
-}
-
-// --- terrain shapes ---
-
-static void create_noise_fields(void)
-{
-    float scale = g.spec->noise_scale;
-    for (int y = 0; y < g.h; y++) {
-        for (int x = 0; x < g.w; x++) {
-            int i = offset(x, y);
-            g.height[i] = fractal_noise(g.seed, x, y, scale);
-            g.moisture[i] = fractal_noise(g.seed + 7919u, x, y, scale * 0.8f);
-            g.fertility[i] = fractal_noise(g.seed + 104729u, x, y, scale * 0.7f);
-        }
-    }
-}
-
-static void shape_coast(void)
-{
-    int side = random_below(4);
-    for (int y = 0; y < g.h; y++) {
-        for (int x = 0; x < g.w; x++) {
-            float d;
-            switch (side) {
-                case 0: d = x / (float) g.w; break;
-                case 1: d = (g.w - 1 - x) / (float) g.w; break;
-                case 2: d = y / (float) g.h; break;
-                default: d = (g.h - 1 - y) / (float) g.h; break;
-            }
-            int i = offset(x, y);
-            if (0.65f * d + 0.35f * g.height[i] < 0.30f) {
-                g.r->tiles[i] = GEN_TILE_WATER;
-            }
-        }
-    }
-}
-
-static void shape_island(void)
-{
-    float cx = (g.w - 1) / 2.0f;
-    float cy = (g.h - 1) / 2.0f;
-    for (int y = 0; y < g.h; y++) {
-        for (int x = 0; x < g.w; x++) {
-            float dx = (x - cx) / cx;
-            float dy = (y - cy) / cy;
-            float r2 = dx * dx + dy * dy;
-            int i = offset(x, y);
-            if (0.55f * (1.0f - r2) + 0.45f * g.height[i] < 0.42f) {
-                g.r->tiles[i] = GEN_TILE_WATER;
-            }
-        }
-    }
-}
-
-static void shape_lakes(void)
-{
-    if (g.spec->water <= 0.0f) {
-        return;
-    }
-    // lakes in the lowest places: invert the height so the lowest tiles score highest
-    for (int i = 0; i < g.w * g.h; i++) {
-        g.score[i] = 1.0f - g.height[i];
-    }
-    set_tiles_above(g.score, g.spec->water, GEN_TILE_WATER);
-}
-
-static void carve_river(void)
-{
-    int horizontal = random_below(2);
-    int length = horizontal ? g.w : g.h;
-    int across = horizontal ? g.h : g.w;
-    uint32_t seed = g.seed + 31337u;
-    int previous_center = -1;
-    for (int t = 0; t < length; t++) {
-        float wave = value_noise(seed, t / 32.0f, 0.5f);
-        int center = (int) (across * (0.25f + 0.5f * wave));
-        int width = 3 + (int) (3.0f * value_noise(seed + 1u, t / 18.0f, 0.5f));
-        int from = center - width / 2;
-        int to = from + width - 1;
-        // close gaps when the river bends quickly
-        if (previous_center >= 0) {
-            if (previous_center < from) {
-                from = previous_center;
-            } else if (previous_center > to) {
-                to = previous_center;
-            }
-        }
-        for (int a = from; a <= to; a++) {
-            int x = horizontal ? t : a;
-            int y = horizontal ? a : t;
-            if (is_inside(x, y)) {
-                *tile(x, y) = GEN_TILE_WATER;
-            }
-        }
-        previous_center = center;
-    }
 }
 
 static int count_water_neighbours(int x, int y)
@@ -365,40 +158,21 @@ static void calculate_water_distance(void)
     }
 }
 
-static float closeness_to_water(int i)
+/** Meadows on the banks and marsh at the water's edge. */
+static void place_banks(void)
 {
-    return (WATER_DISTANCE_MAX - g.water_distance[i]) / (float) WATER_DISTANCE_MAX;
-}
-
-static void place_land_features(void)
-{
-    const terrain_spec *spec = g.spec;
-    set_tiles_above(g.height, spec->rock, GEN_TILE_ROCK);
-
-    float *score = g.score;
+    uint32_t salt = g.seed + 104729u;
     for (int i = 0; i < g.w * g.h; i++) {
-        score[i] = (1.0f - spec->trees_near_water) * g.moisture[i] + spec->trees_near_water * closeness_to_water(i);
-    }
-    set_tiles_above(score, spec->tree, GEN_TILE_TREE);
-
-    for (int i = 0; i < g.w * g.h; i++) {
-        score[i] = (1.0f - spec->fertility_near_water) * g.fertility[i] +
-            spec->fertility_near_water * closeness_to_water(i);
-    }
-    set_tiles_above(score, spec->meadow, GEN_TILE_MEADOW);
-
-    for (int i = 0; i < g.w * g.h; i++) {
-        score[i] = 1.0f - g.moisture[i];
-    }
-    set_tiles_above(score, spec->shrub, GEN_TILE_SHRUB);
-
-    if (spec->marsh > 0.0f) {
-        for (int i = 0; i < g.w * g.h; i++) {
-            uint8_t t = g.r->tiles[i];
-            if (g.water_distance[i] == 1 && (t == GEN_TILE_LAND || t == GEN_TILE_MEADOW) &&
-                random_unit() < spec->marsh) {
-                g.r->tiles[i] = GEN_TILE_MARSH;
-            }
+        uint8_t *t = &g.r->tiles[i];
+        if (*t != GEN_TILE_LAND && *t != GEN_TILE_SHRUB) {
+            continue;
+        }
+        int d = g.water_distance[i];
+        if (d == 1 && random_unit() < g.spec->marsh) {
+            *t = GEN_TILE_MARSH;
+        } else if (d <= g.spec->bank_width &&
+            map_noise_fractal(salt, (float) (i % g.w), (float) (i / g.w), 4.0f) > 0.35f + 0.05f * d) {
+            *t = GEN_TILE_MEADOW;
         }
     }
 }
@@ -420,16 +194,6 @@ static void carve_land_band(int x1, int y1, int x2, int y2, int half_width)
                 }
             }
         }
-    }
-}
-
-static void edge_point_for_side(int side, int *x, int *y)
-{
-    switch (side) {
-        case 0: *x = 0; *y = g.h / 2; break;
-        case 1: *x = g.w - 1; *y = g.h / 2; break;
-        case 2: *x = g.w / 2; *y = 0; break;
-        default: *x = g.w / 2; *y = g.h - 1; break;
     }
 }
 
@@ -635,7 +399,9 @@ static int place_land_points(void)
     if (count < 2) {
         return 0;
     }
-    int entry = g.candidates[random_below(count)];
+    // two sweeps: the farthest tile from a random one, then the farthest from that
+    int start = g.candidates[random_below(count)];
+    int entry = farthest_candidate(count, start % g.w, start / g.w);
     g.r->entry = point_from_offset(entry);
     g.r->exit = point_from_offset(farthest_candidate(count, entry % g.w, entry / g.w));
     clear_around(g.r->entry);
@@ -683,31 +449,10 @@ static void reset_result(void)
 static int generate_attempt(int last_attempt)
 {
     reset_result();
-    create_noise_fields();
-    switch (g.type) {
-        case IMPERIUM_TERRAIN_COAST:
-            shape_coast();
-            break;
-        case IMPERIUM_TERRAIN_ISLAND:
-            shape_island();
-            break;
-        case IMPERIUM_TERRAIN_RIVER:
-            carve_river();
-            break;
-        default:
-            break;
-    }
-    shape_lakes();
+    map_blueprints_paint(g.type, g.blueprint, g.orientation, g.seed, g.w, g.h, g.r->tiles);
     smooth_water();
     calculate_water_distance();
-    place_land_features();
-
-    if (g.type == IMPERIUM_TERRAIN_ISLAND) {
-        // a narrow land bridge connects the island with the mainland at the map edge
-        int x, y;
-        edge_point_for_side(random_below(4), &x, &y);
-        carve_land_band(g.w / 2, g.h / 2, x, y, 2);
-    }
+    place_banks();
     if (last_attempt) {
         // make sure the map can be crossed
         carve_land_band(0, g.h / 2, g.w - 1, g.h / 2, 1);
@@ -719,21 +464,33 @@ static int generate_attempt(int last_attempt)
     return 1;
 }
 
-int map_generator_generate(imperium_terrain_type type, uint32_t seed, int width, int height,
+int map_generator_num_variants(imperium_terrain_type type)
+{
+    return map_blueprints_count(type) * MAP_BLUEPRINT_ORIENTATIONS;
+}
+
+int map_generator_generate(imperium_terrain_type type, uint32_t seed, int variant, int width, int height,
     map_generator_result *result)
 {
     if (!result || type < 0 || type >= IMPERIUM_TERRAIN_MAX ||
         width < 40 || height < 40 || width > MAP_GENERATOR_MAX_SIZE || height > MAP_GENERATOR_MAX_SIZE) {
         return 0;
     }
+    int num_variants = map_generator_num_variants(type);
+    if (variant < 0) {
+        variant = (int) (map_noise_hash(seed, 3, 5) % (uint32_t) num_variants);
+    }
+    variant %= num_variants;
     g.r = result;
     g.type = type;
     g.spec = &SPECS[type];
     g.w = width;
     g.h = height;
+    g.blueprint = variant % map_blueprints_count(type);
+    g.orientation = variant / map_blueprints_count(type);
     for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
         g.seed = seed + attempt * 2654435761u;
-        g.rng = hash3(g.seed, width, height) | 1u;
+        map_random_init(&g.rng, g.seed ^ (uint32_t) (width * 7919 + height));
         if (generate_attempt(attempt == MAX_ATTEMPTS - 1)) {
             return 1;
         }
