@@ -7,6 +7,7 @@
 #include "core/calc.h"
 #include "core/image.h"
 #include "figure/combat.h"
+#include "figure/combat_class.h"
 #include "figure/formation.h"
 #include "figure/formation_layout.h"
 #include "figure/image.h"
@@ -125,6 +126,8 @@ static figure *soldier_launch_missile(figure *f)
     } else if (f->type == FIGURE_FORT_LEGIONARY) {
         range = 6;
     }
+    // Imperium: slingers reach less far than javelin throwers
+    range = combat_class_specialization_missile_range(formation_get(f->formation_id)->specialization, range);
     int missile_delay = figure_properties_for_type(f->type)->missile_delay;
 
 
