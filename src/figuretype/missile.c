@@ -3,6 +3,7 @@
 #include "assets/assets.h"
 #include "city/view.h"
 #include "core/image.h"
+#include "figure/combat_class.h"
 #include "figure/formation.h"
 #include "figure/formation_legion.h"
 
@@ -151,10 +152,14 @@ static void missile_hit_target(figure *f, int target_id, figure_type legionary_t
         (m->layout == FORMATION_SINGLE_LINE_1 || m->layout == FORMATION_SINGLE_LINE_2)) {
         damage_inflicted -= 4;
     }
+    // Imperium: missiles hurt foot soldiers and large animals more
+    damage_inflicted += combat_class_missile_modifier(combat_class_for(target->type, 0),
+        m->is_legion, m->layout, m->is_halted);
     if (damage_inflicted < 0) {
         damage_inflicted = 0;
     }
-    if (target->type == legionary_type && m->is_halted && m->layout == FORMATION_COLUMN) {
+    // Imperium: both closed formations (column and tortoise) hold their shields against missiles
+    if (combat_class_missile_protected(target->type == legionary_type, m->layout, m->is_halted)) {
         damage_inflicted = 1;
     }
     int target_damage = damage_inflicted + target->damage;
