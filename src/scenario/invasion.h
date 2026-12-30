@@ -63,6 +63,19 @@ int scenario_invasion_start_from_mars(void);
 
 int scenario_invasion_start_from_caesar(int size);
 
+/**
+ * Imperium: mutinous praetorians (Caesar's soldiers) march in from the map entry. Unlike Caesar's punitive army,
+ * the emperor's invasion bookkeeping is not touched.
+ * @return 1 if they were sent
+ */
+int scenario_invasion_start_praetorians(int size);
+
+/**
+ * Sends a small army of the scenario's enemy to a random invasion point.
+ * @return 1 if the army appeared on the map
+ */
+int scenario_invasion_start_raid(int size);
+
 void scenario_invasion_start_from_cheat(void);
 
 void scenario_invasion_start_from_action(invasion_type_enum invasion_type, int size, int invasion_point, formation_attack_enum attack_type, enemy_type_t enemy_id);
