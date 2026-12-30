@@ -113,3 +113,25 @@ Scratchpad, PNG-Ausgabe mit reinem Python (zlib).
 - [ ] Step 1: Varianten durchreichen; zig-Prüfung aller geänderten Dateien.
 - [ ] Step 2: Commit, PR gegen master (`-R eliakuster6/augustus-imperium`), Merge nach grünem Windows + macOS.
 - [ ] Step 3: Plan mit Ausführungsprotokoll und Spieltest-Liste archivieren.
+
+## Execution record (2026-12-30)
+- PR #31 (merged as f7e5c9b): `map_noise.c` (noise and random numbers), `map_blueprints.c` (shape toolkit and the 24
+  blueprints), generator runs the blueprint and then water smoothing, banks and points; entry and exit are the farthest
+  pair of edge tiles. Rome gets variant 0, every outpost the number of cities of its terrain in the realm, the
+  random-map menu −1.
+- PR #31 was merged with both CI builds red: `map_random_init` already existed in `src/map/random.c` (link error).
+  Fixed in PR #32 (9e860ba) by renaming to `mapgen_noise_*` / `mapgen_random_*`. Lesson: local zig checks compile
+  single files and do not find duplicate global names; grep new global names against `src` before a PR.
+- Harness (scratchpad): 8 terrains × 24 variants × 6 seeds + 160×160; connection, building area (≥ 25 %, island
+  ≥ 15 %), resources, fish points; variety over 50 cities per terrain (≥ 40 % of the features differ). All pass.
+- Deviations: variety measured on features (tiles that are not the background of the map) instead of all tiles;
+  forest brook keeps its large clearing on the far side of the brook.
+- Deferred: `map_blueprints_paint` with a negative blueprint would index out of bounds (no caller does that); the same
+  seed can give a different map with gcc and clang (argument order of `R()`), harmless because maps are only made once
+  when a city is founded.
+
+## Playtest list (open)
+1. Found outposts on every terrain: maps look natural with the real graphics (rivers, coasts, ridges, forests).
+2. Fishing wharves find fish, herds appear, clay pits and sand pits can be built at the water.
+3. Entry and exit are usable; invaders come from the edges.
+4. New realm: Rome is a river valley. Old realms and saves load unchanged.
