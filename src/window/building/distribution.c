@@ -54,6 +54,7 @@ static void dock_toggle_route(const generic_button *button);
 static void storage_empty_all(const generic_button *button);
 static void storage_toggle_all_states(int param1, int param2);
 static void market_orders(const generic_button *button);
+static void market_toggle_distribution_mode(const generic_button *button);
 static void storage_toggle_permissions(const generic_button *button);
 static void button_stockpiling(const generic_button *button);
 static void toggle_mantain(int param1, int param2);
@@ -151,6 +152,9 @@ static scrollbar_type scrollbar = { .on_scroll_callback = on_scroll };
 static generic_button go_to_orders_button[] = {
     {0, 0, 304, 20, go_to_orders}
 };
+static generic_button market_distribution_mode_button[] = {
+    {0, 0, 304, 20, market_toggle_distribution_mode}
+};
 static generic_button go_to_storage_orders_button[] = {
     {0, 0, 0, 0, go_to_orders} //storage orders button is separate to be set dynamically
 };
@@ -233,6 +237,7 @@ static struct {
     unsigned int caravanserai_focus_button_id;
     unsigned int lighthouse_focus_button_id;
     unsigned int primary_product_stockpiling_id;
+    unsigned int market_mode_focus_button_id;
     unsigned int image_button_focus_id;
     int showing_special_orders;
     int caravanserai_button_y_offset;
@@ -707,7 +712,65 @@ void window_building_draw_market(building_info_context *c)
     inner_panel_draw(c->x_offset + 16, c->y_offset + 136 + y_offset, c->width_blocks - 2, 4);
     window_building_draw_employment(c, 140 + y_offset);
     window_building_draw_risks(c, c->x_offset + c->width_blocks * BLOCK_SIZE - 76, c->y_offset + 144 + y_offset);
-    window_building_draw_description_at(c, BLOCK_SIZE * c->height_blocks - 106, 97, 1);
+
+    // Imperium: the market hands its goods to the houses in its area
+    int houses, percent;
+    building_market_get_supply_info(b, &houses, &percent);
+    int text_x = c->x_offset + 32;
+    int text_y = c->y_offset + BLOCK_SIZE * c->height_blocks - 100;
+    text_x += text_draw(translation_for(TR_IMPERIUM_MARKET_SUPPLIES), text_x, text_y, FONT_NORMAL_BLACK, 0);
+    text_x += text_draw_number(houses, '@', " ", text_x, text_y, FONT_NORMAL_BLACK, 0);
+    text_x += text_draw(translation_for(TR_IMPERIUM_MARKET_HOUSES_NEED_COVERED), text_x, text_y,
+        FONT_NORMAL_BLACK, 0);
+    text_draw_number(percent, '@', " %", text_x, text_y, FONT_NORMAL_BLACK, 0);
+}
+
+static int market_mode_button_y(const building_info_context *c)
+{
+    return c->y_offset + BLOCK_SIZE * c->height_blocks - 76;
+}
+
+void window_building_market_draw_foreground(building_info_context *c)
+{
+    window_building_distributor_draw_foreground(c);
+    const building *b = building_get(c->building_id);
+    int width = BLOCK_SIZE * (c->width_blocks - 10);
+    int y = market_mode_button_y(c);
+    button_border_draw(c->x_offset + 80, y, width, 20, data.market_mode_focus_button_id == 1);
+    translation_key mode_text = building_market_get_distribution_mode(b) == MARKET_DISTRIBUTE_BY_LEVEL ?
+        TR_IMPERIUM_MARKET_MODE_BY_LEVEL : TR_IMPERIUM_MARKET_MODE_EVEN;
+    int text_width = text_get_width(translation_for(TR_IMPERIUM_MARKET_MODE), FONT_NORMAL_BLACK) +
+        text_get_width(translation_for(mode_text), FONT_NORMAL_BLACK) + 4;
+    int text_x = c->x_offset + 80 + (width - text_width) / 2;
+    text_x += text_draw(translation_for(TR_IMPERIUM_MARKET_MODE), text_x, y + 5, FONT_NORMAL_BLACK, 0) + 4;
+    text_draw(translation_for(mode_text), text_x, y + 5, FONT_NORMAL_BLACK, 0);
+}
+
+int window_building_handle_mouse_market(const mouse *m, building_info_context *c)
+{
+    data.building_id = c->building_id;
+    if (generic_buttons_handle_mouse(m, c->x_offset + 80, market_mode_button_y(c),
+        market_distribution_mode_button, 1, &data.market_mode_focus_button_id)) {
+        return 1;
+    }
+    return window_building_handle_mouse_distributor(m, c);
+}
+
+void window_building_get_market_tooltip(int *translation)
+{
+    if (data.market_mode_focus_button_id == 1) {
+        *translation = TR_IMPERIUM_MARKET_MODE_TOOLTIP;
+    }
+}
+
+static void market_toggle_distribution_mode(const generic_button *button)
+{
+    building *b = building_get(data.building_id);
+    if (b->type != BUILDING_MARKET) {
+        return;
+    }
+    building_market_toggle_distribution_mode(b);
+    window_invalidate();
 }
 
 void window_building_distributor_draw_foreground(building_info_context *c)
