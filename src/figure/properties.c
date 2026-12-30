@@ -315,6 +315,31 @@ static const figure_properties properties[FIGURE_TYPE_MAX] = {
         .attack_value = 9,
         .defense_value = 2,
     },
+    // Imperium: new enemies
+    [FIGURE_ENEMY_SHIELD_WALL] = {
+        .category = FIGURE_CATEGORY_HOSTILE,
+        .sound_type = FIGURE_SOUND_ENEMY,
+        .max_damage = 110,
+        .attack_value = 8,
+        .defense_value = 3,
+        .missile_defense_value = 6,
+    },
+    [FIGURE_ENEMY_CATAPHRACT] = {
+        .category = FIGURE_CATEGORY_HOSTILE,
+        .sound_type = FIGURE_SOUND_ENEMY,
+        .max_damage = 140,
+        .attack_value = 12,
+        .defense_value = 5,
+        .missile_defense_value = 4,
+    },
+    [FIGURE_ENEMY_SLINGER] = {
+        .category = FIGURE_CATEGORY_HOSTILE,
+        .sound_type = FIGURE_SOUND_ENEMY,
+        .max_damage = 60,
+        .attack_value = 3,
+        .missile_attack_value = 6,
+        .missile_delay = 50,
+    },
     [FIGURE_ENEMY_CAESAR_JAVELIN] = {
         .category = FIGURE_CATEGORY_HOSTILE,
         .sound_type = FIGURE_SOUND_ENEMY,

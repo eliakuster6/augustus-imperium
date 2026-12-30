@@ -1,5 +1,6 @@
 #include "sound.h"
 
+#include "figure/enemy_variant.h"
 #include "city/figures.h"
 #include "city/sound.h"
 #include "sound/effect.h"
@@ -10,7 +11,7 @@ void figure_play_die_sound(const figure *f)
     int is_soldier = 0;
     int is_citizen = 0;
     int is_female_citizen = 0;
-    switch (f->type) {
+    switch (figure_enemy_variant_base(f->type)) {
         case FIGURE_WOLF:
             sound_effect_play(SOUND_EFFECT_WOLF_DIE);
             break;
@@ -91,7 +92,7 @@ void figure_play_die_sound(const figure *f)
 
 void figure_play_hit_sound(figure_type type)
 {
-    switch (type) {
+    switch (figure_enemy_variant_base(type)) {
         case FIGURE_FORT_LEGIONARY:
         case FIGURE_ENEMY_CAESAR_LEGIONARY:
             if (city_sound_update_hit_soldier()) {

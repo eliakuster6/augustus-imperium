@@ -111,7 +111,11 @@ typedef enum {
     FIGURE_PLEBIAN = 97,
     FIGURE_DOG = 98,
     FIGURE_HIGHWAY_STATION_SUPPLIER = 99,
-    FIGURE_TYPE_MAX = 100
+    // Imperium: new enemies, they borrow the sprites of an existing type of their nation
+    FIGURE_ENEMY_SHIELD_WALL = 100,
+    FIGURE_ENEMY_CATAPHRACT = 101,
+    FIGURE_ENEMY_SLINGER = 102,
+    FIGURE_TYPE_MAX = 103
 } figure_type;
 
 typedef enum {
