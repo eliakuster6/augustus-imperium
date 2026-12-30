@@ -14,5 +14,6 @@ Jede Änderung muss für beide Plattformen gelten, nie nur für eine.
 
 ## GitHub
 
-- Das Repo ist privat und hat ein begrenztes Kontingent an Actions-Minuten. Keine zusätzlichen Plattformen in der CI ohne Rückfrage.
+- Das Repo ist öffentlich (seit 2026-12-30), Actions-Minuten kosten damit nichts. Trotzdem keine zusätzlichen Plattformen in der CI ohne Rückfrage.
+- Weil alles öffentlich ist: keine privaten E-Mail-Adressen in Commits, auch nicht in Merge-Commits. Nur `233937942+eliakuster6@users.noreply.github.com` verwenden.
 - Pull Requests, Releases und `gh run` immer explizit gegen den Fork: `-R eliakuster6/augustus-imperium`. Nie gegen `upstream` (Keriew/augustus).
