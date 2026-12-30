@@ -71,4 +71,10 @@ void imperium_terrain_set_current(imperium_terrain_type type);
  */
 int imperium_terrain_get_current(void);
 
+/**
+ * Production bonus (positive) or malus (negative) in percent for a raw material or food in the current city,
+ * or 0 when the city is not on a generated map.
+ */
+int imperium_terrain_current_production_bonus(resource_type resource);
+
 #endif // GAME_IMPERIUM_TERRAIN_TYPE_H

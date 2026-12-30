@@ -167,3 +167,9 @@ int imperium_terrain_get_current(void)
     int value = id ? scenario_custom_variable_get_value(id) : 0;
     return value > 0 && value <= IMPERIUM_TERRAIN_MAX ? value - 1 : -1;
 }
+
+int imperium_terrain_current_production_bonus(resource_type resource)
+{
+    int terrain = imperium_terrain_get_current();
+    return terrain >= 0 ? imperium_terrain_production_bonus(terrain, resource) : 0;
+}
