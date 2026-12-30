@@ -139,7 +139,7 @@ static int get_height_id(void)
                 return HEIGHT_5_24_BLOCKS;
         }
     } else if (context.type == BUILDING_INFO_LEGION) {
-        return HEIGHT_7_26_BLOCKS;
+        return HEIGHT_11_28_BLOCKS; // Imperium: room for the strengths and weaknesses of the legion
     } else if (context.type == BUILDING_INFO_BUILDING) {
         const building *b = building_get(context.building_id);
         if (building_is_house(b->type)) {

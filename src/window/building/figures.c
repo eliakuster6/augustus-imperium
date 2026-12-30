@@ -11,6 +11,7 @@
 #include "city/view.h"
 #include "core/config.h"
 #include "empire/city.h"
+#include "figure/combat_class.h"
 #include "figure/enemy_variant.h"
 #include "figure/figure.h"
 #include "figure/formation.h"
@@ -401,12 +402,31 @@ static void draw_enemy(building_info_context *c, figure *f)
                 case ENEMY_1_NUMIDIAN: image_id = 20; break;
             }
             break;
+        default:
+            break;
     }
     image_draw(image_group(GROUP_BIG_PEOPLE) + image_id - 1, c->x_offset + 28, c->y_offset + 112,
         COLOR_MASK_NONE, SCALE_NONE);
 
     lang_text_draw(65, f->name, c->x_offset + 90, c->y_offset + 108, FONT_LARGE_BROWN);
     lang_text_draw(37, scenario_property_enemy() + 20, c->x_offset + 92, c->y_offset + 149, FONT_NORMAL_BROWN);
+    // Imperium: kind of soldier, strengths and weaknesses
+    int y = c->y_offset + 169;
+    if (f->type == FIGURE_ENEMY_SHIELD_WALL) {
+        text_draw(translation_for(TR_FIGURE_ENEMY_SHIELD_WALL), c->x_offset + 92, y, FONT_NORMAL_BROWN, 0);
+        y += 20;
+    } else if (f->type == FIGURE_ENEMY_CATAPHRACT) {
+        text_draw(translation_for(TR_FIGURE_ENEMY_CATAPHRACT), c->x_offset + 92, y, FONT_NORMAL_BROWN, 0);
+        y += 20;
+    } else if (f->type == FIGURE_ENEMY_SLINGER) {
+        text_draw(translation_for(TR_FIGURE_ENEMY_SLINGER), c->x_offset + 92, y, FONT_NORMAL_BROWN, 0);
+        y += 20;
+    }
+    translation_key class_text = combat_class_text(combat_class_for(f->type, 0));
+    if (class_text) {
+        text_draw_multiline(translation_for(class_text), c->x_offset + 92, y,
+            BLOCK_SIZE * (c->width_blocks - 8), 0, FONT_NORMAL_BROWN, 0);
+    }
 }
 
 static void draw_animal(building_info_context *c, figure *f)
