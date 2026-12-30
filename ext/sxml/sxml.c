@@ -532,6 +532,10 @@ sxmlerr_t sxml_parse(sxml_t *state, const char *buffer, UINT bufferlen, sxmltok_
 			return err;
 
 		state_commit (state, &temp);
+
+		/* An empty root element (<root/>) opens and closes in one tag: the document is complete. */
+		if (lt[1] != '?' && lt[1] != '!' && ROOT_PARSED (&temp))
+			return SXML_SUCCESS;
 	}
 
 	/* --- */
