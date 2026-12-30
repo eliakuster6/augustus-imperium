@@ -13,8 +13,10 @@
 #include "game/file.h"
 #include "game/file_io.h"
 #include "game/imperium/outpost.h"
+#include "game/imperium/shared_realm.h"
 #include "game/imperium/war.h"
 #include "game/resource.h"
+#include "game/system.h"
 #include "game/time.h"
 #include "platform/file_manager.h"
 #include "scenario/custom_variable.h"
@@ -29,9 +31,19 @@
 #define INDEX_FILE "imperium.xml"
 #define OUTPOST_MIN_POPULATION (2 * IMPERIUM_OUTPOST_SETTLERS)
 #define REALM_FILE "realm.xml"
+#define SHARED_INDEX_FILE "shared.txt"
+#define MAX_SHARED_REALMS 16
+#define SHARED_CHECK_SECONDS 5
+#define SHARED_CITY_ID_BASE 100
 
 static const uint8_t REALM_VARIABLE[] = "imperium_realm";
 static const uint8_t CITY_VARIABLE[] = "imperium_city";
+
+typedef struct {
+    int id;
+    int last_city;
+    char folder[FILE_NAME_MAX]; /**< Ends with a slash */
+} shared_entry;
 
 static struct {
     imperium_realm realm;
@@ -40,6 +52,21 @@ static struct {
         int last_realm;
         int next_realm;
     } index;
+    struct {
+        char player[IMPERIUM_PLAYER_NAME_MAX];
+        shared_entry realms[MAX_SHARED_REALMS];
+        int num_realms;
+    } shared;
+    struct {
+        int realm_id;
+        int city_id;
+        time_t last_check;
+        int save_requested;
+        char lost_to[IMPERIUM_PLAYER_NAME_MAX];
+    } lock;
+    int expected_realm_id; /**< Realm id that a city loaded from a shared folder belongs to */
+    int loading_city;      /**< Whether we are loading a city ourselves */
+    char shared_version[64];
     imperium_city *parsing_city;
     campaign_province provinces[IMPERIUM_MAX_CITIES];
 } data;
@@ -65,8 +92,32 @@ static const char *realm_path(int realm_id, const char *file)
     return path;
 }
 
+static void load_shared_index(void);
+
+static shared_entry *find_shared(int realm_id)
+{
+    load_shared_index();
+    for (int i = 0; i < data.shared.num_realms; i++) {
+        if (data.shared.realms[i].id == realm_id) {
+            return &data.shared.realms[i];
+        }
+    }
+    return 0;
+}
+
+static const char *shared_city_path(const shared_entry *entry, int city_id, const char *extension)
+{
+    char file[48];
+    snprintf(file, sizeof(file), "cities/city%d.%s", city_id, extension);
+    return imperium_shared_path(entry->folder, file);
+}
+
 static const char *city_save_path(int realm_id, int city_id)
 {
+    const shared_entry *entry = find_shared(realm_id);
+    if (entry) {
+        return shared_city_path(entry, city_id, "svx");
+    }
     char file[32];
     snprintf(file, sizeof(file), "city%d.svx", city_id);
     return realm_path(realm_id, file);
@@ -180,7 +231,7 @@ static void load_index(void)
     if (file_exists(path, NOT_LOCALIZED)) {
         parse_file(path, INDEX_ELEMENTS, 1);
     }
-    if (data.index.next_realm <= data.index.last_realm) {
+    if (data.index.next_realm <= data.index.last_realm && !find_shared(data.index.last_realm)) {
         data.index.next_realm = data.index.last_realm + 1;
     }
     if (data.index.next_realm < 1) {
@@ -201,6 +252,92 @@ static void save_index(void)
     write_buffer(base_path(INDEX_FILE), &buf);
 }
 
+// --- shared.txt: the shared realms of this computer and the name of the player ---
+
+static int shared_index_loaded;
+
+static void load_shared_index(void)
+{
+    if (shared_index_loaded) {
+        return;
+    }
+    shared_index_loaded = 1;
+    data.shared.num_realms = 0;
+    data.shared.player[0] = 0;
+    FILE *fp = file_open(base_path(SHARED_INDEX_FILE), "rb");
+    if (!fp) {
+        return;
+    }
+    char line[FILE_NAME_MAX + 64];
+    while (fgets(line, sizeof(line), fp)) {
+        line[strcspn(line, "\r\n")] = 0;
+        if (strncmp(line, "player=", 7) == 0) {
+            snprintf(data.shared.player, IMPERIUM_PLAYER_NAME_MAX, "%s", line + 7);
+        } else if (strncmp(line, "realm=", 6) == 0 && data.shared.num_realms < MAX_SHARED_REALMS) {
+            shared_entry *entry = &data.shared.realms[data.shared.num_realms];
+            int offset = 0;
+            if (sscanf(line + 6, "%d %d %n", &entry->id, &entry->last_city, &offset) == 2 && offset > 0 &&
+                entry->id > 0 && line[6 + offset]) {
+                snprintf(entry->folder, FILE_NAME_MAX, "%s", line + 6 + offset);
+                data.shared.num_realms++;
+            }
+        }
+    }
+    file_close(fp);
+}
+
+static void save_shared_index(void)
+{
+    char path[FILE_NAME_MAX];
+    snprintf(path, FILE_NAME_MAX, "%simperium", savegame_dir());
+    platform_file_manager_create_directory(path, savegame_dir(), 1);
+    FILE *fp = file_open(base_path(SHARED_INDEX_FILE), "wb");
+    if (!fp) {
+        log_error("Imperium: unable to write", base_path(SHARED_INDEX_FILE), 0);
+        return;
+    }
+    fprintf(fp, "player=%s\n", data.shared.player);
+    for (int i = 0; i < data.shared.num_realms; i++) {
+        const shared_entry *entry = &data.shared.realms[i];
+        fprintf(fp, "realm=%d %d %s\n", entry->id, entry->last_city, entry->folder);
+    }
+    file_close(fp);
+}
+
+static shared_entry *add_shared(int realm_id, const char *folder)
+{
+    shared_entry *entry = find_shared(realm_id);
+    if (!entry) {
+        if (data.shared.num_realms >= MAX_SHARED_REALMS) {
+            // forget the oldest shared realm
+            memmove(&data.shared.realms[0], &data.shared.realms[1],
+                (MAX_SHARED_REALMS - 1) * sizeof(shared_entry));
+            data.shared.num_realms--;
+        }
+        entry = &data.shared.realms[data.shared.num_realms++];
+        memset(entry, 0, sizeof(shared_entry));
+        entry->id = realm_id;
+    }
+    snprintf(entry->folder, FILE_NAME_MAX, "%s", folder);
+    return entry;
+}
+
+/** The folder as chosen by the player, with forward slashes and a slash at the end. */
+static void normalize_folder(const char *folder, char *dst)
+{
+    snprintf(dst, FILE_NAME_MAX - 1, "%s", folder);
+    for (char *c = dst; *c; c++) {
+        if (*c == '\\') {
+            *c = '/';
+        }
+    }
+    size_t length = strlen(dst);
+    if (length && dst[length - 1] != '/') {
+        dst[length] = '/';
+        dst[length + 1] = 0;
+    }
+}
+
 // --- realm file ---
 
 static int xml_start_realm(void)
@@ -211,6 +348,8 @@ static int xml_start_realm(void)
     realm->current_city = xml_parser_get_attribute_int("current_city");
     realm->year = xml_parser_get_attribute_int("year");
     realm->month = xml_parser_get_attribute_int("month");
+    data.shared_version[0] = 0;
+    copy_attribute_text("version", data.shared_version, sizeof(data.shared_version));
     return 1;
 }
 
@@ -236,6 +375,8 @@ static int xml_start_city(void)
     city->founded_year = xml_parser_get_attribute_int("founded");
     city->population = xml_parser_get_attribute_int("population");
     city->soldiers = xml_parser_get_attribute_int("soldiers");
+    city->year = xml_parser_get_attribute_int("year");
+    city->month = xml_parser_get_attribute_int("month");
     data.parsing_city = city;
     return 1;
 }
@@ -262,10 +403,185 @@ static const xml_parser_element REALM_ELEMENTS[] = {
     { "produces", xml_start_produces, 0, "city" }
 };
 
+static const xml_parser_element CITY_ELEMENTS[] = {
+    { "city", xml_start_city },
+    { "produces", xml_start_produces, 0, "city" }
+};
+
+static imperium_city *find_city(int city_id)
+{
+    for (int i = 0; i < data.realm.num_cities; i++) {
+        if (data.realm.cities[i].id == city_id) {
+            return &data.realm.cities[i];
+        }
+    }
+    return 0;
+}
+
+static int is_newer_date(int year, int month, int than_year, int than_month)
+{
+    return year * 12 + month > than_year * 12 + than_month;
+}
+
+// --- shared realm: one file per city ---
+
+static struct {
+    int ids[IMPERIUM_MAX_CITIES];
+    int num_ids;
+} city_listing;
+
+static void add_listed_city(int city_id)
+{
+    if (city_listing.num_ids < IMPERIUM_MAX_CITIES) {
+        city_listing.ids[city_listing.num_ids++] = city_id;
+    }
+}
+
+static int compare_city_ids(const void *a, const void *b)
+{
+    return ((const imperium_city *) a)->id - ((const imperium_city *) b)->id;
+}
+
+/** Fills in who plays the cities, other than us. */
+static void read_locks(const shared_entry *entry)
+{
+    for (int i = 0; i < data.realm.num_cities; i++) {
+        imperium_city *city = &data.realm.cities[i];
+        imperium_shared_lock lock;
+        city->played_by[0] = 0;
+        if (imperium_shared_city_played_by_other(entry->folder, city->id, data.shared.player, &lock)) {
+            snprintf(city->played_by, IMPERIUM_PLAYER_NAME_MAX, "%s", lock.player);
+        }
+    }
+}
+
+static int load_shared_realm(const shared_entry *entry)
+{
+    memset(&data.realm, 0, sizeof(data.realm));
+    data.loaded_realm_id = 0;
+    if (!parse_file(imperium_shared_path(entry->folder, REALM_FILE), REALM_ELEMENTS, 3)) {
+        log_error("Imperium: unable to read the shared realm", entry->folder, entry->id);
+        return 0;
+    }
+    // realm.xml has no cities: every city has a file of its own
+    data.realm.num_cities = 0;
+    city_listing.num_ids = 0;
+    imperium_shared_list_cities(entry->folder, add_listed_city);
+    for (int i = 0; i < city_listing.num_ids; i++) {
+        int before = data.realm.num_cities;
+        parse_file(shared_city_path(entry, city_listing.ids[i], "xml"), CITY_ELEMENTS, 2);
+        if (data.realm.num_cities > before && data.realm.cities[before].id != city_listing.ids[i]) {
+            data.realm.num_cities = before; // a file that does not describe its own city
+        }
+    }
+    qsort(data.realm.cities, data.realm.num_cities, sizeof(imperium_city), compare_city_ids);
+    data.realm.year = 0;
+    data.realm.month = 0;
+    for (int i = 0; i < data.realm.num_cities; i++) {
+        const imperium_city *city = &data.realm.cities[i];
+        if (is_newer_date(city->year, city->month, data.realm.year, data.realm.month)) {
+            data.realm.year = city->year;
+            data.realm.month = city->month;
+        }
+    }
+    data.realm.id = entry->id;
+    data.realm.shared = 1;
+    data.realm.current_city = entry->last_city;
+    read_locks(entry);
+    data.loaded_realm_id = entry->id;
+    return 1;
+}
+
+static int write_city_file(const shared_entry *entry, const imperium_city *city)
+{
+    static uint8_t buf_data[1024 + RESOURCE_MAX * 64];
+    buffer buf;
+    buffer_init(&buf, buf_data, sizeof(buf_data));
+    xml_exporter_init(&buf, "imperium_city");
+    xml_exporter_new_element("city");
+    xml_exporter_add_attribute_int("id", city->id);
+    xml_exporter_add_attribute_text("name", city->name);
+    xml_exporter_add_attribute_int("region", city->region);
+    xml_exporter_add_attribute_int("terrain", city->terrain);
+    xml_exporter_add_attribute_int("size", city->size);
+    xml_exporter_add_attribute_int("seed", (int) city->seed);
+    xml_exporter_add_attribute_int("status", city->status);
+    xml_exporter_add_attribute_int("founded", city->founded_year);
+    xml_exporter_add_attribute_int("population", city->population);
+    xml_exporter_add_attribute_int("soldiers", city->soldiers);
+    xml_exporter_add_attribute_int("year", city->year);
+    xml_exporter_add_attribute_int("month", city->month);
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        const char *xml_name = resource_get_data(r)->xml_attr_name;
+        if (city->production[r] > 0 && xml_name) {
+            xml_exporter_new_element("produces");
+            xml_exporter_add_attribute_text("resource", xml_name);
+            xml_exporter_add_attribute_int("per_month", city->production[r]);
+            xml_exporter_close_element();
+        }
+    }
+    xml_exporter_close_element();
+    return imperium_shared_write_file(shared_city_path(entry, city->id, "xml"), buf.data, buf.index);
+}
+
+static int write_shared_realm_file(const shared_entry *entry)
+{
+    uint8_t buf_data[1024];
+    buffer buf;
+    buffer_init(&buf, buf_data, sizeof(buf_data));
+    xml_exporter_init(&buf, "imperium_realm");
+    xml_exporter_new_element("realm");
+    xml_exporter_add_attribute_int("id", entry->id);
+    xml_exporter_add_attribute_text("name", data.realm.name);
+    xml_exporter_add_attribute_text("version", system_version());
+    xml_exporter_close_element();
+    return imperium_shared_write_file(imperium_shared_path(entry->folder, REALM_FILE), buf.data, buf.index);
+}
+
+static int holds_lock(int realm_id, int city_id)
+{
+    return data.lock.city_id && data.lock.realm_id == realm_id && data.lock.city_id == city_id;
+}
+
+static imperium_shared_lock_result take_lock(const shared_entry *entry, int city_id)
+{
+    if (holds_lock(entry->id, city_id)) {
+        return IMPERIUM_SHARED_LOCK_OK;
+    }
+    imperium_shared_lock_result result = imperium_shared_lock_acquire(entry->folder, city_id, data.shared.player);
+    if (result == IMPERIUM_SHARED_LOCK_OK) {
+        data.lock.realm_id = entry->id;
+        data.lock.city_id = city_id;
+        data.lock.last_check = time(0);
+        data.lock.save_requested = 0;
+    }
+    return result;
+}
+
+static void drop_lock(void)
+{
+    if (!data.lock.city_id) {
+        return;
+    }
+    const shared_entry *entry = find_shared(data.lock.realm_id);
+    if (entry) {
+        imperium_shared_lock_release(entry->folder, data.lock.city_id, data.shared.player);
+    }
+    data.lock.city_id = 0;
+    data.lock.realm_id = 0;
+    data.lock.save_requested = 0;
+}
+
+// --- loading and saving the realm ---
+
 static int load_realm(int realm_id)
 {
     if (data.loaded_realm_id == realm_id && realm_id > 0) {
         return 1;
+    }
+    const shared_entry *entry = find_shared(realm_id);
+    if (entry) {
+        return load_shared_realm(entry);
     }
     memset(&data.realm, 0, sizeof(data.realm));
     data.loaded_realm_id = 0;
@@ -278,9 +594,20 @@ static int load_realm(int realm_id)
     return 1;
 }
 
+/**
+ * Writes what the realm knows. A shared realm writes only the file of the city we hold the lock of.
+ */
 static int save_realm(void)
 {
     const imperium_realm *realm = &data.realm;
+    if (realm->shared) {
+        const shared_entry *entry = find_shared(realm->id);
+        const imperium_city *city = data.lock.city_id ? find_city(data.lock.city_id) : 0;
+        if (!entry || !city || !holds_lock(realm->id, city->id)) {
+            return 0;
+        }
+        return write_city_file(entry, city);
+    }
     static uint8_t buf_data[1024 + IMPERIUM_MAX_CITIES * (512 + RESOURCE_MAX * 64)];
     buffer buf;
     buffer_init(&buf, buf_data, sizeof(buf_data));
@@ -319,14 +646,15 @@ static int save_realm(void)
     return write_buffer(realm_path(realm->id, REALM_FILE), &buf);
 }
 
-static imperium_city *find_city(int city_id)
+/** A shared realm remembers the city the player played last on this computer. */
+static void remember_shared_city(int city_id)
 {
-    for (int i = 0; i < data.realm.num_cities; i++) {
-        if (data.realm.cities[i].id == city_id) {
-            return &data.realm.cities[i];
-        }
+    shared_entry *entry = find_shared(data.realm.id);
+    if (entry && entry->last_city != city_id) {
+        entry->last_city = city_id;
+        save_shared_index();
     }
-    return 0;
+    data.realm.current_city = city_id;
 }
 
 /** Names the scenario after the city and marks the running game as a city of the realm. */
@@ -342,11 +670,23 @@ static void mark_current_game(int realm_id, const imperium_city *city)
 static int load_city(int city_id)
 {
     const char *path = city_save_path(data.realm.id, city_id);
-    if (game_file_load_saved_game(path) != FILE_LOAD_SUCCESS) {
+    // a saved game copied into a shared folder still carries the id of the realm it came from
+    data.expected_realm_id = data.realm.shared ? data.realm.id : 0;
+    data.loading_city = 1;
+    int result = game_file_load_saved_game(path) == FILE_LOAD_SUCCESS;
+    data.loading_city = 0;
+    data.expected_realm_id = 0;
+    if (!result) {
         log_error("Imperium: unable to load city", path, city_id);
         return 0;
     }
     return 1;
+}
+
+static int new_shared_realm_id(void)
+{
+    uint32_t value = (uint32_t) time(0) * 2654435761u ^ ((uint32_t) rand() << 8) ^ (uint32_t) rand();
+    return 100000000 + (int) (value % 1900000000u);
 }
 
 // --- public functions ---
@@ -354,7 +694,13 @@ static int load_city(int city_id)
 int imperium_realm_can_continue(void)
 {
     load_index();
-    if (data.index.last_realm <= 0 || !load_realm(data.index.last_realm)) {
+    if (data.index.last_realm <= 0) {
+        return 0;
+    }
+    if (find_shared(data.index.last_realm)) {
+        return 1;
+    }
+    if (!load_realm(data.index.last_realm)) {
         return 0;
     }
     return file_exists(city_save_path(data.realm.id, data.realm.current_city), NOT_LOCALIZED);
@@ -397,7 +743,7 @@ int imperium_realm_start_new(void)
 
 int imperium_realm_continue(void)
 {
-    if (!imperium_realm_can_continue()) {
+    if (!imperium_realm_can_continue() || find_shared(data.index.last_realm)) {
         return 0;
     }
     return game_file_load_saved_game(city_save_path(data.realm.id, data.realm.current_city)) == FILE_LOAD_SUCCESS;
@@ -416,6 +762,19 @@ const imperium_realm *imperium_realm_get_current(void)
     return &data.realm;
 }
 
+/** Writes the saved game of a city of a shared realm next to its file first, then moves it into place. */
+static int write_shared_saved_game(const shared_entry *entry, int city_id)
+{
+    char tmp_file[48];
+    snprintf(tmp_file, sizeof(tmp_file), "cities/city%d-new.svx", city_id);
+    char tmp_path[FILE_NAME_MAX];
+    snprintf(tmp_path, FILE_NAME_MAX, "%s", imperium_shared_path(entry->folder, tmp_file));
+    if (!game_file_io_write_saved_game(tmp_path)) {
+        return 0;
+    }
+    return imperium_shared_replace_file(tmp_path, shared_city_path(entry, city_id, "svx"));
+}
+
 int imperium_realm_save_current_city(void)
 {
     if (!imperium_realm_get_current()) {
@@ -427,7 +786,13 @@ int imperium_realm_save_current_city(void)
         log_error("Imperium: the current city is not part of its realm", 0, city_id);
         return 0;
     }
-    if (!create_realm_directory(data.realm.id)) {
+    const shared_entry *entry = data.realm.shared ? find_shared(data.realm.id) : 0;
+    if (data.realm.shared) {
+        if (!entry || !holds_lock(data.realm.id, city_id)) {
+            log_error("Imperium: not saving a shared city without its lock", 0, city_id);
+            return 0;
+        }
+    } else if (!create_realm_directory(data.realm.id)) {
         return 0;
     }
     city->population = city_population();
@@ -435,23 +800,33 @@ int imperium_realm_save_current_city(void)
     for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
         city->production[r] = campaign_provinces_monthly_production(r);
     }
+    city->year = game_time_year();
+    city->month = game_time_month();
     data.realm.current_city = city_id;
     // the realm's date is the newest date any of its cities has reached
-    if (game_time_year() * 12 + game_time_month() > data.realm.year * 12 + data.realm.month) {
+    if (is_newer_date(game_time_year(), game_time_month(), data.realm.year, data.realm.month)) {
         data.realm.year = game_time_year();
         data.realm.month = game_time_month();
     }
 
-    if (!game_file_io_write_saved_game(city_save_path(data.realm.id, city_id))) {
+    if (entry) {
+        if (!write_shared_saved_game(entry, city_id)) {
+            log_error("Imperium: unable to save the shared city", 0, city_id);
+            return 0;
+        }
+    } else if (!game_file_io_write_saved_game(city_save_path(data.realm.id, city_id))) {
         log_error("Imperium: unable to save the city", 0, city_id);
         return 0;
     }
     if (!save_realm()) {
         return 0;
     }
+    if (entry) {
+        remember_shared_city(city_id);
+    }
     load_index();
     data.index.last_realm = data.realm.id;
-    if (data.index.next_realm <= data.realm.id) {
+    if (!data.realm.shared && data.index.next_realm <= data.realm.id) {
         data.index.next_realm = data.realm.id + 1;
     }
     save_index();
@@ -508,24 +883,67 @@ imperium_found_result imperium_realm_can_found_outpost(imperium_region region)
     return IMPERIUM_FOUND_OK;
 }
 
+/**
+ * In a shared realm we give up the lock of the city we play and take the lock of another one.
+ * If that fails, we take our own city back.
+ * @return 1 if we hold the lock of the other city
+ */
+static int move_lock(const shared_entry *entry, int from_city, int to_city)
+{
+    drop_lock();
+    if (take_lock(entry, to_city) == IMPERIUM_SHARED_LOCK_OK) {
+        return 1;
+    }
+    take_lock(entry, from_city);
+    return 0;
+}
+
+/** After a failed attempt to leave a city of a shared realm: back to it, the money is given back. */
+static void return_to_city(const shared_entry *entry, int city_id, int refund)
+{
+    if (entry && !holds_lock(entry->id, city_id)) {
+        drop_lock();
+        take_lock(entry, city_id);
+    }
+    if (load_city(city_id) && refund) {
+        city_finance_treasury_add(refund);
+        imperium_realm_save_current_city();
+    }
+}
+
 /** The current city pays and sends settlers, then the new city is founded and started. */
 static int found_city(imperium_region region, int cost, int settlers, imperium_city_status status)
 {
     int home_city = get_variable(CITY_VARIABLE);
+    const shared_entry *entry = data.realm.shared ? find_shared(data.realm.id) : 0;
+
+    int new_id = 1;
+    if (entry) {
+        // ids that two players founding at the same time can never both choose
+        new_id = SHARED_CITY_ID_BASE + region;
+        if (find_city(new_id) ||
+            imperium_shared_city_played_by_other(entry->folder, new_id, data.shared.player, 0)) {
+            return 0;
+        }
+    } else {
+        for (int i = 0; i < data.realm.num_cities; i++) {
+            if (data.realm.cities[i].id >= new_id) {
+                new_id = data.realm.cities[i].id + 1;
+            }
+        }
+    }
 
     city_finance_treasury_add(-cost);
     city_population_remove_for_troop_request(settlers);
     if (!imperium_realm_save_current_city()) {
         return 0;
     }
+    if (entry && !move_lock(entry, home_city, new_id)) {
+        return_to_city(entry, home_city, cost);
+        return 0;
+    }
     int start_year = game_time_year();
 
-    int new_id = 1;
-    for (int i = 0; i < data.realm.num_cities; i++) {
-        if (data.realm.cities[i].id >= new_id) {
-            new_id = data.realm.cities[i].id + 1;
-        }
-    }
     imperium_city *outpost = &data.realm.cities[data.realm.num_cities++];
     memset(outpost, 0, sizeof(imperium_city));
     outpost->id = new_id;
@@ -542,7 +960,7 @@ static int found_city(imperium_region region, int cost, int settlers, imperium_c
         imperium_region_enemy(region))) {
         log_error("Imperium: unable to found the outpost", 0, region);
         data.realm.num_cities--;
-        load_city(home_city);
+        return_to_city(entry, home_city, entry ? cost : 0);
         return 0;
     }
     data.loaded_realm_id = realm_id;
@@ -556,6 +974,7 @@ static int found_city(imperium_region region, int cost, int settlers, imperium_c
 
 int imperium_realm_found_outpost(imperium_region region)
 {
+    imperium_realm_refresh();
     if (imperium_realm_can_found_outpost(region) != IMPERIUM_FOUND_OK) {
         return 0;
     }
@@ -564,6 +983,7 @@ int imperium_realm_found_outpost(imperium_region region)
 
 int imperium_realm_start_war(imperium_region region)
 {
+    imperium_realm_refresh();
     if (imperium_war_can_start(region) != IMPERIUM_WAR_START_OK) {
         return 0;
     }
@@ -579,6 +999,10 @@ int imperium_realm_start_war(imperium_region region)
 
     // a lost campaign left an outpost in the province: it becomes a war camp again
     int home_city = get_variable(CITY_VARIABLE);
+    const shared_entry *entry = data.realm.shared ? find_shared(data.realm.id) : 0;
+    if (entry && camp->id != home_city && camp->played_by[0]) {
+        return 0;
+    }
     city_finance_treasury_add(-IMPERIUM_WAR_COST);
     city_population_remove_for_troop_request(IMPERIUM_WAR_SETTLERS);
     if (camp->id == home_city) {
@@ -588,6 +1012,24 @@ int imperium_realm_start_war(imperium_region region)
     }
     if (!imperium_realm_save_current_city()) {
         return 0;
+    }
+    if (entry) {
+        if (!move_lock(entry, home_city, camp->id)) {
+            return_to_city(entry, home_city, IMPERIUM_WAR_COST);
+            return 0;
+        }
+        // the camp starts its campaign when it is loaded, see imperium_realm_on_game_loaded()
+        int camp_id = camp->id;
+        camp->status = IMPERIUM_CITY_WAR_CAMP;
+        if (!load_city(camp_id)) {
+            camp = find_city(camp_id);
+            if (camp) {
+                camp->status = IMPERIUM_CITY_OUTPOST;
+            }
+            return_to_city(entry, home_city, IMPERIUM_WAR_COST);
+            return 0;
+        }
+        return imperium_realm_save_current_city();
     }
     // the camp starts its campaign when it is loaded, see imperium_realm_on_game_loaded()
     camp->status = IMPERIUM_CITY_WAR_CAMP;
@@ -603,37 +1045,71 @@ int imperium_realm_start_war(imperium_region region)
     return 1;
 }
 
-int imperium_realm_switch_to_city(int city_id)
+imperium_switch_result imperium_realm_switch_to_city(int city_id)
 {
-    if (!imperium_realm_get_current() || !find_city(city_id)) {
-        return 0;
+    if (!imperium_realm_get_current()) {
+        return IMPERIUM_SWITCH_FAILED;
+    }
+    imperium_realm_refresh();
+    const imperium_city *target = find_city(city_id);
+    if (!target) {
+        return IMPERIUM_SWITCH_FAILED;
     }
     int current = get_variable(CITY_VARIABLE);
     if (city_id == current) {
-        return 1;
+        return IMPERIUM_SWITCH_OK;
+    }
+    const shared_entry *entry = data.realm.shared ? find_shared(data.realm.id) : 0;
+    if (entry && target->played_by[0]) {
+        return IMPERIUM_SWITCH_TAKEN;
     }
     if (!imperium_realm_save_current_city()) {
-        return 0;
+        return IMPERIUM_SWITCH_FAILED;
+    }
+    if (entry && !move_lock(entry, current, city_id)) {
+        return IMPERIUM_SWITCH_TAKEN;
     }
     if (!load_city(city_id)) {
-        load_city(current);
-        return 0;
+        return_to_city(entry, current, 0);
+        return IMPERIUM_SWITCH_FAILED;
     }
-    data.realm.current_city = city_id;
-    save_realm();
-    return 1;
+    if (entry) {
+        remember_shared_city(city_id);
+    } else {
+        data.realm.current_city = city_id;
+        save_realm();
+    }
+    return IMPERIUM_SWITCH_OK;
 }
 
 void imperium_realm_on_game_loaded(void)
 {
+    if (data.expected_realm_id && imperium_realm_is_active()) {
+        set_variable(REALM_VARIABLE, data.expected_realm_id);
+    }
+    data.expected_realm_id = 0;
     if (!imperium_realm_get_current()) {
         return;
     }
-    // the other cities lived on while this one was not played: catch up with the realm's date
-    game_time_set_date_forward(data.realm.year, data.realm.month);
     int city_id = get_variable(CITY_VARIABLE);
     const imperium_city *city = find_city(city_id);
-    if (city && data.realm.current_city != city_id) {
+    if (data.realm.shared) {
+        const shared_entry *entry = find_shared(data.realm.id);
+        if (data.lock.city_id && !holds_lock(data.realm.id, city_id)) {
+            drop_lock();
+        }
+        if (!city || !entry || take_lock(entry, city_id) != IMPERIUM_SHARED_LOCK_OK) {
+            // somebody else plays the city: this copy is played as an ordinary game
+            log_info("Imperium: the city of the shared realm is played elsewhere, loaded as a normal game", 0, city_id);
+            set_variable(REALM_VARIABLE, 0);
+            set_variable(CITY_VARIABLE, 0);
+            return;
+        }
+        remember_shared_city(city_id);
+    }
+    // the other cities lived on while this one was not played: catch up with the realm's date
+    game_time_set_date_forward(data.realm.year, data.realm.month);
+    if (!data.realm.shared && city && data.realm.current_city != city_id) {
         data.realm.current_city = city_id;
         save_realm();
     }
@@ -702,4 +1178,249 @@ void imperium_realm_set_current_city_status(imperium_city_status status)
         city->status = status;
         save_realm();
     }
+}
+
+// --- shared realms ---
+
+const char *imperium_realm_player_name(void)
+{
+    load_shared_index();
+    return data.shared.player;
+}
+
+void imperium_realm_set_player_name(const char *name_utf8)
+{
+    load_shared_index();
+    snprintf(data.shared.player, IMPERIUM_PLAYER_NAME_MAX, "%s", name_utf8 ? name_utf8 : "");
+    // the name is written into text files line by line
+    data.shared.player[strcspn(data.shared.player, "\r\n")] = 0;
+    save_shared_index();
+}
+
+int imperium_realm_last_is_shared(void)
+{
+    load_index();
+    return data.index.last_realm > 0 && find_shared(data.index.last_realm) != 0;
+}
+
+imperium_share_result imperium_realm_share(const char *folder)
+{
+    if (!imperium_realm_get_current() || data.realm.shared || !imperium_realm_player_name()[0]) {
+        return IMPERIUM_SHARE_NOT_POSSIBLE;
+    }
+    char normalized[FILE_NAME_MAX];
+    normalize_folder(folder, normalized);
+    if (imperium_shared_file_exists(imperium_shared_path(normalized, REALM_FILE))) {
+        return IMPERIUM_SHARE_FOLDER_IN_USE;
+    }
+    // the local realm gets the newest state of the current city first
+    if (!imperium_realm_save_current_city() || !imperium_shared_create_folders(normalized)) {
+        return IMPERIUM_SHARE_FAILED;
+    }
+    int old_id = data.realm.id;
+    int current = get_variable(CITY_VARIABLE);
+    shared_entry *entry = add_shared(new_shared_realm_id(), normalized);
+    entry->last_city = current;
+    if (!write_shared_realm_file(entry)) {
+        return IMPERIUM_SHARE_FAILED;
+    }
+    for (int i = 0; i < data.realm.num_cities; i++) {
+        imperium_city *city = &data.realm.cities[i];
+        if (!city->year) {
+            city->year = data.realm.year;
+            city->month = data.realm.month;
+        }
+        char file[32];
+        snprintf(file, sizeof(file), "city%d.svx", city->id);
+        char src[FILE_NAME_MAX];
+        char dst[FILE_NAME_MAX];
+        snprintf(src, FILE_NAME_MAX, "%s", realm_path(old_id, file));
+        snprintf(dst, FILE_NAME_MAX, "%s", shared_city_path(entry, city->id, "svx"));
+        if (!platform_file_manager_copy_file(src, dst) || !write_city_file(entry, city)) {
+            log_error("Imperium: unable to share the city", src, city->id);
+            return IMPERIUM_SHARE_FAILED;
+        }
+    }
+    save_shared_index();
+
+    // from now on the shared copy is played
+    data.realm.id = entry->id;
+    data.realm.shared = 1;
+    data.loaded_realm_id = entry->id;
+    set_variable(REALM_VARIABLE, entry->id);
+    if (take_lock(entry, current) != IMPERIUM_SHARED_LOCK_OK) {
+        return IMPERIUM_SHARE_FAILED;
+    }
+    return imperium_realm_save_current_city() ? IMPERIUM_SHARE_OK : IMPERIUM_SHARE_FAILED;
+}
+
+imperium_open_result imperium_realm_open_shared(const char *folder)
+{
+    char normalized[FILE_NAME_MAX];
+    normalize_folder(folder, normalized);
+    memset(&data.realm, 0, sizeof(data.realm));
+    data.loaded_realm_id = 0;
+    if (!parse_file(imperium_shared_path(normalized, REALM_FILE), REALM_ELEMENTS, 3) || data.realm.id <= 0) {
+        return IMPERIUM_OPEN_NO_REALM;
+    }
+    shared_entry *entry = add_shared(data.realm.id, normalized);
+    save_shared_index();
+    load_index();
+    data.index.last_realm = entry->id;
+    save_index();
+    if (!load_shared_realm(entry) || !data.realm.num_cities) {
+        return IMPERIUM_OPEN_NO_REALM;
+    }
+    return strcmp(data.shared_version, system_version()) == 0 ? IMPERIUM_OPEN_OK : IMPERIUM_OPEN_OTHER_VERSION;
+}
+
+int imperium_realm_open_last_shared(void)
+{
+    load_index();
+    const shared_entry *entry = find_shared(data.index.last_realm);
+    return entry && load_shared_realm(entry) && data.realm.num_cities > 0;
+}
+
+const imperium_realm *imperium_realm_get_shared(void)
+{
+    return data.realm.shared && data.loaded_realm_id ? &data.realm : 0;
+}
+
+void imperium_realm_refresh(void)
+{
+    if (!data.realm.shared || !data.loaded_realm_id) {
+        return;
+    }
+    const shared_entry *entry = find_shared(data.realm.id);
+    if (!entry) {
+        return;
+    }
+    static imperium_realm backup;
+    backup = data.realm;
+    // the city we play is newer in memory than in its file
+    const imperium_city *own = holds_lock(data.realm.id, data.lock.city_id) ? find_city(data.lock.city_id) : 0;
+    imperium_city own_city;
+    if (own) {
+        own_city = *own;
+    }
+    if (!load_shared_realm(entry)) {
+        data.realm = backup;
+        data.loaded_realm_id = backup.id;
+        return;
+    }
+    if (own) {
+        imperium_city *city = find_city(own_city.id);
+        if (city) {
+            *city = own_city;
+        } else if (data.realm.num_cities < IMPERIUM_MAX_CITIES) {
+            data.realm.cities[data.realm.num_cities++] = own_city;
+            qsort(data.realm.cities, data.realm.num_cities, sizeof(imperium_city), compare_city_ids);
+        }
+        if (is_newer_date(own_city.year, own_city.month, data.realm.year, data.realm.month)) {
+            data.realm.year = own_city.year;
+            data.realm.month = own_city.month;
+        }
+    }
+    data.realm.current_city = backup.current_city;
+}
+
+imperium_switch_result imperium_realm_play_shared_city(int city_id)
+{
+    if (!data.realm.shared || !data.loaded_realm_id) {
+        return IMPERIUM_SWITCH_FAILED;
+    }
+    const shared_entry *entry = find_shared(data.realm.id);
+    imperium_realm_refresh();
+    if (!entry || !find_city(city_id)) {
+        return IMPERIUM_SWITCH_FAILED;
+    }
+    // a city that is still in memory from before is saved and let go
+    imperium_realm_leave_city();
+    imperium_shared_lock_result result = take_lock(entry, city_id);
+    if (result == IMPERIUM_SHARED_LOCK_TAKEN) {
+        return IMPERIUM_SWITCH_TAKEN;
+    }
+    if (result != IMPERIUM_SHARED_LOCK_OK) {
+        return IMPERIUM_SWITCH_FAILED;
+    }
+    if (!load_city(city_id)) {
+        drop_lock();
+        return IMPERIUM_SWITCH_FAILED;
+    }
+    return IMPERIUM_SWITCH_OK;
+}
+
+void imperium_realm_break_lock(int city_id)
+{
+    const shared_entry *entry = data.realm.shared ? find_shared(data.realm.id) : 0;
+    if (entry) {
+        imperium_shared_lock_break(entry->folder, city_id, data.shared.player);
+        imperium_realm_refresh();
+    }
+}
+
+const char *imperium_realm_lost_to(void)
+{
+    return data.lock.lost_to;
+}
+
+imperium_update_result imperium_realm_update(void)
+{
+    if (!data.lock.city_id) {
+        return IMPERIUM_UPDATE_NONE;
+    }
+    if (data.lock.save_requested) {
+        data.lock.save_requested = 0;
+        imperium_realm_save_current_city();
+        imperium_realm_refresh();
+    }
+    time_t now = time(0);
+    if (now - data.lock.last_check < SHARED_CHECK_SECONDS) {
+        return IMPERIUM_UPDATE_NONE;
+    }
+    data.lock.last_check = now;
+    const shared_entry *entry = find_shared(data.lock.realm_id);
+    if (!entry || get_variable(REALM_VARIABLE) != data.lock.realm_id ||
+        get_variable(CITY_VARIABLE) != data.lock.city_id) {
+        // another game was started without us noticing
+        drop_lock();
+        return IMPERIUM_UPDATE_NONE;
+    }
+    int city_id = data.lock.city_id;
+    if (imperium_shared_lock_keep(entry->folder, city_id, data.shared.player)) {
+        return IMPERIUM_UPDATE_NONE;
+    }
+    // another player took the city at the same time: keep our state as a conflict copy and leave
+    imperium_shared_lock other;
+    data.lock.lost_to[0] = 0;
+    if (imperium_shared_city_played_by_other(entry->folder, city_id, data.shared.player, &other)) {
+        snprintf(data.lock.lost_to, IMPERIUM_PLAYER_NAME_MAX, "%s", other.player);
+    }
+    char player_file[IMPERIUM_PLAYER_NAME_MAX];
+    imperium_shared_player_file_name(data.shared.player, player_file, sizeof(player_file));
+    char file[96];
+    snprintf(file, sizeof(file), "cities/city%d-conflict-%s.svx", city_id, player_file);
+    game_file_io_write_saved_game(imperium_shared_path(entry->folder, file));
+    imperium_shared_lock_release(entry->folder, city_id, data.shared.player);
+    data.lock.city_id = 0;
+    data.lock.realm_id = 0;
+    return IMPERIUM_UPDATE_CITY_LOST;
+}
+
+void imperium_realm_update_monthly(void)
+{
+    if (data.lock.city_id) {
+        data.lock.save_requested = 1;
+    }
+}
+
+void imperium_realm_leave_city(void)
+{
+    if (!data.lock.city_id || data.loading_city) {
+        return;
+    }
+    if (get_variable(REALM_VARIABLE) == data.lock.realm_id && get_variable(CITY_VARIABLE) == data.lock.city_id) {
+        imperium_realm_save_current_city();
+    }
+    drop_lock();
 }

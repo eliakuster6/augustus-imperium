@@ -806,6 +806,26 @@ int platform_file_manager_copy_file(const char *src, const char *dst)
     return 1;
 }
 
+int platform_file_manager_rename_file(const char *src, const char *dst)
+{
+#if defined(_WIN32)
+    wchar_t *wsrc = utf8_to_wchar(src);
+    wchar_t *wdst = utf8_to_wchar(dst);
+    int result = MoveFileExW(wsrc, wdst, MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED) != 0;
+    free(wsrc);
+    free(wdst);
+    return result;
+#elif defined(__ANDROID__) || defined(USE_FILE_CACHE) || defined(__EMSCRIPTEN__)
+    if (!platform_file_manager_copy_file(src, dst)) {
+        return 0;
+    }
+    platform_file_manager_remove_file(src);
+    return 1;
+#else
+    return rename(src, dst) == 0;
+#endif
+}
+
 static void append_name_to_path(const char *name)
 {
     strncat(directory_copy_data.current_src_path, "/", FILE_NAME_MAX - 1);

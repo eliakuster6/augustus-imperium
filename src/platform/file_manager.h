@@ -134,6 +134,14 @@ int platform_file_manager_create_directory(const char *name, const char *locatio
 int platform_file_manager_copy_file(const char *src, const char *dst);
 
 /**
+ * Renames a file, replacing the destination if it exists
+ * @param src The file to rename
+ * @param dst The new name
+ * @return 1 on success, 0 on failure
+ */
+int platform_file_manager_rename_file(const char *src, const char *dst);
+
+/**
  * Copies a directory recursively
  * @param src The source directory
  * @param dst The destination directory
