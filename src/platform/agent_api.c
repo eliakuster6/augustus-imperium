@@ -31,6 +31,7 @@ typedef int agent_socket;
 #include "building/type.h"
 #include "city/finance.h"
 #include "city/labor.h"
+#include "city/map.h"
 #include "city/population.h"
 #include "city/ratings.h"
 #include "city/warning.h"
@@ -48,6 +49,7 @@ typedef int agent_socket;
 #include "graphics/screen.h"
 #include "graphics/screenshot.h"
 #include "graphics/window.h"
+#include "input/mouse.h"
 #include "map/building.h"
 #include "map/desirability.h"
 #include "map/grid.h"
@@ -412,7 +414,10 @@ static void reply_state(void)
     json_raw(",\"date\":{\"year\":%d,\"month\":%d,\"day\":%d,\"tick\":%d}",
         game_time_year(), game_time_month(), game_time_day(), game_time_tick());
     if (city_is_loaded()) {
-        json_raw(",\"map\":{\"width\":%d,\"height\":%d}", map_grid_width(), map_grid_height());
+        const map_tile *entry = city_map_entry_point();
+        const map_tile *exit = city_map_exit_point();
+        json_raw(",\"map\":{\"width\":%d,\"height\":%d,\"entry\":{\"x\":%d,\"y\":%d},\"exit\":{\"x\":%d,\"y\":%d}}",
+            map_grid_width(), map_grid_height(), entry->x, entry->y, exit->x, exit->y);
         json_raw(",\"treasury\":%d,\"population\":%d", city_finance_treasury(), city_population());
         json_raw(",\"labor\":{\"workers_employed\":%d,\"workers_needed\":%d,\"unemployed\":%d,"
             "\"unemployment_percent\":%d,\"wages\":%d}",
@@ -869,9 +874,12 @@ static int handle_request(char *line)
             reply_tiles(x, y, width, height);
         }
     } else if (strcmp(command, "map") == 0) {
+        // separate statements: the evaluation order of function arguments is unspecified in C
         int x = int_arg(&cursor, 0);
         int y = int_arg(&cursor, 0);
-        reply_map(x, y, int_arg(&cursor, 0), int_arg(&cursor, 0));
+        int width = int_arg(&cursor, 0);
+        int height = int_arg(&cursor, 0);
+        reply_map(x, y, width, height);
     } else if (strcmp(command, "ticks") == 0) {
         run_ticks(int_arg(&cursor, 1));
     } else if (strcmp(command, "days") == 0) {
@@ -1063,6 +1071,11 @@ void agent_api_update(void)
     const char *driver = SDL_GetCurrentVideoDriver();
     if (driver && (strcmp(driver, "dummy") == 0 || strcmp(driver, "offscreen") == 0)) {
         SDL_Delay(5);
+    }
+    // The mouse of a headless game rests at a screen edge, which would scroll the city on its own.
+    // Without window focus the game does not scroll at the edges; clicks give the focus back for their frames.
+    if (data.pending.type == PENDING_NONE) {
+        mouse_set_window_focus(0);
     }
     accept_client();
     if (data.client == AGENT_NO_SOCKET) {
