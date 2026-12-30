@@ -764,6 +764,7 @@ set(WINDOW_FILES
     ${PROJECT_SOURCE_DIR}/src/window/imperium_provinces.c
     ${PROJECT_SOURCE_DIR}/src/window/imperium_random_map.c
     ${PROJECT_SOURCE_DIR}/src/window/imperium_realm.c
+    ${PROJECT_SOURCE_DIR}/src/window/imperium_send.c
     ${PROJECT_SOURCE_DIR}/src/window/imperium_shared.c
     ${PROJECT_SOURCE_DIR}/src/window/imperium_regions.c
     ${PROJECT_SOURCE_DIR}/src/window/imperium_war.c

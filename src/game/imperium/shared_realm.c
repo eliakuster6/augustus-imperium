@@ -441,34 +441,44 @@ static int compare_names(const void *a, const void *b)
     return strcmp((const char *) a, (const char *) b);
 }
 
-static const char *inbox_folder(const char *folder, int city_id)
+const char *imperium_shared_city_box(int city_id)
 {
-    char relative[64];
-    snprintf(relative, sizeof(relative), "%s/city%d", INBOX_FOLDER, city_id);
-    return imperium_shared_path(folder, relative);
+    static char box[32];
+    snprintf(box, sizeof(box), "city%d", city_id);
+    return box;
 }
 
-int imperium_shared_inbox_put(const char *folder, int city_id, const char *player, const char *text)
+const char *imperium_shared_player_box(const char *player)
 {
-    char relative[64];
-    snprintf(relative, sizeof(relative), "%s/city%d", INBOX_FOLDER, city_id);
+    static char box[IMPERIUM_PLAYER_NAME_MAX + 8];
+    char player_file[IMPERIUM_PLAYER_NAME_MAX];
+    imperium_shared_player_file_name(player, player_file, sizeof(player_file));
+    snprintf(box, sizeof(box), "player-%s", player_file);
+    return box;
+}
+
+int imperium_shared_inbox_put(const char *folder, const char *box, const char *player, const char *text)
+{
+    char relative[96];
+    snprintf(relative, sizeof(relative), "%s/%s", INBOX_FOLDER, box);
     if (!platform_file_manager_create_directory(relative, folder, 1)) {
-        log_error("Imperium: unable to create the inbox", folder, city_id);
+        log_error("Imperium: unable to create the inbox", relative, 0);
         return 0;
     }
     char player_file[IMPERIUM_PLAYER_NAME_MAX];
     imperium_shared_player_file_name(player, player_file, sizeof(player_file));
-    char file[LOCK_FILE_MAX];
+    char file[LOCK_FILE_MAX + 96];
     // the time first, so the names sort from old to new
-    snprintf(file, sizeof(file), "%s/city%d/%012lld-%s-%u.txt", INBOX_FOLDER, city_id, (long long) time(0),
-        player_file, ++inbox.counter);
+    snprintf(file, sizeof(file), "%s/%012lld-%s-%u.txt", relative, (long long) time(0), player_file, ++inbox.counter);
     return imperium_shared_write_file(imperium_shared_path(folder, file), (const uint8_t *) text, strlen(text));
 }
 
-void imperium_shared_inbox_read(const char *folder, int city_id, void (*callback)(const char *path, const char *text))
+void imperium_shared_inbox_read(const char *folder, const char *box, void (*callback)(const char *path, const char *text))
 {
+    char relative[96];
+    snprintf(relative, sizeof(relative), "%s/%s", INBOX_FOLDER, box);
     char dir[FILE_NAME_MAX];
-    snprintf(dir, FILE_NAME_MAX, "%s", inbox_folder(folder, city_id));
+    snprintf(dir, FILE_NAME_MAX, "%s", imperium_shared_path(folder, relative));
     inbox.num_names = 0;
     platform_file_manager_list_directory_contents(dir, TYPE_FILE, "txt", list_inbox_file);
     qsort(inbox.names, inbox.num_names, LOCK_FILE_MAX, compare_names);
