@@ -14,6 +14,7 @@
 #include "translation/translation.h"
 #include "window/city.h"
 #include "window/imperium_random_map.h"
+#include "window/imperium_shared.h"
 #include "window/main_menu.h"
 #include "window/plain_message_dialog.h"
 
@@ -25,13 +26,15 @@
 
 static void button_new_realm(const generic_button *button);
 static void button_continue(const generic_button *button);
+static void button_open_shared(const generic_button *button);
 static void button_random_map(const generic_button *button);
 static void button_back(const generic_button *button);
 
 static generic_button buttons[] = {
     {BUTTON_X, 200, BUTTON_WIDTH, BUTTON_HEIGHT, button_new_realm},
     {BUTTON_X, 240, BUTTON_WIDTH, BUTTON_HEIGHT, button_continue},
-    {BUTTON_X, 280, BUTTON_WIDTH, BUTTON_HEIGHT, button_random_map},
+    {BUTTON_X, 280, BUTTON_WIDTH, BUTTON_HEIGHT, button_open_shared},
+    {BUTTON_X, 320, BUTTON_WIDTH, BUTTON_HEIGHT, button_random_map},
     {BUTTON_X, 360, BUTTON_WIDTH, BUTTON_HEIGHT, button_back},
 };
 
@@ -66,8 +69,9 @@ static void draw_foreground(void)
 
     draw_button(0, TR_IMPERIUM_MENU_NEW_REALM, 1);
     draw_button(1, TR_IMPERIUM_MENU_CONTINUE, data.can_continue);
-    draw_button(2, TR_IMPERIUM_RANDOM_MAP_TITLE, 1);
-    draw_button(3, TR_BUTTON_CANCEL, 1);
+    draw_button(2, TR_IMPERIUM_MENU_OPEN_SHARED, 1);
+    draw_button(3, TR_IMPERIUM_RANDOM_MAP_TITLE, 1);
+    draw_button(4, TR_BUTTON_CANCEL, 1);
 
     graphics_reset_dialog();
 }
@@ -103,12 +107,42 @@ static void button_continue(const generic_button *button)
     if (!data.can_continue) {
         return;
     }
+    if (imperium_realm_last_is_shared()) {
+        if (!imperium_realm_open_last_shared()) {
+            window_plain_message_dialog_show(TR_IMPERIUM_MAIN_MENU, TR_IMPERIUM_SHARED_NO_REALM, 1);
+            return;
+        }
+        window_imperium_shared_show();
+        return;
+    }
     if (!imperium_realm_continue()) {
         window_main_menu_show(1);
         window_plain_message_dialog_show(TR_IMPERIUM_MAIN_MENU, TR_IMPERIUM_MENU_CONTINUE_FAILED, 0);
         return;
     }
     show_city();
+}
+
+static void open_shared_realm(void)
+{
+    const char *folder = window_imperium_shared_select_folder();
+    if (!folder) {
+        return;
+    }
+    imperium_open_result result = imperium_realm_open_shared(folder);
+    if (result == IMPERIUM_OPEN_NO_REALM) {
+        window_plain_message_dialog_show(TR_IMPERIUM_MAIN_MENU, TR_IMPERIUM_SHARED_NO_REALM, 1);
+        return;
+    }
+    window_imperium_shared_show();
+    if (result == IMPERIUM_OPEN_OTHER_VERSION) {
+        window_plain_message_dialog_show(TR_IMPERIUM_SHARED_TITLE, TR_IMPERIUM_SHARED_OTHER_VERSION, 1);
+    }
+}
+
+static void button_open_shared(const generic_button *button)
+{
+    window_imperium_shared_with_player_name(open_shared_realm);
 }
 
 static void button_random_map(const generic_button *button)

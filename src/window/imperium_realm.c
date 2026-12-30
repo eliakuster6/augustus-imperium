@@ -20,8 +20,11 @@
 #include "window/advisors.h"
 #include "window/city.h"
 #include "window/imperium_regions.h"
+#include "window/imperium_shared.h"
 #include "window/imperium_war.h"
 #include "window/plain_message_dialog.h"
+
+#include <time.h>
 
 #define ROW_HEIGHT 20
 #define TABLE_Y 108
@@ -43,13 +46,16 @@
 #define BUTTON_CLOSE (ROWS_PER_PAGE + 3)
 #define BUTTON_PREVIOUS (ROWS_PER_PAGE + 4)
 #define BUTTON_NEXT (ROWS_PER_PAGE + 5)
-#define NUM_BUTTONS (ROWS_PER_PAGE + 5)
+#define BUTTON_SHARE (ROWS_PER_PAGE + 6)
+#define NUM_BUTTONS (ROWS_PER_PAGE + 6)
+#define REFRESH_SECONDS 5
 
 static void button_switch(const generic_button *button);
 static void button_found(const generic_button *button);
 static void button_war(const generic_button *button);
 static void button_close(const generic_button *button);
 static void button_page(const generic_button *button);
+static void button_share(const generic_button *button);
 
 static generic_button buttons[NUM_BUTTONS];
 
@@ -57,6 +63,8 @@ static struct {
     unsigned int focus_button_id;
     int page;
     int hover_index; /**< City row under the mouse, or -1 */
+    unsigned int share_focus;
+    time_t last_refresh;
 } data;
 
 static void init_bottom_button(int id, int x, void (*handler)(const generic_button *))
@@ -96,6 +104,12 @@ static void init_buttons(void)
     init_bottom_button(BUTTON_CLOSE, 416, button_close);
     init_page_button(BUTTON_PREVIOUS, 516, -1);
     init_page_button(BUTTON_NEXT, 548, 1);
+    generic_button *share = &buttons[BUTTON_SHARE - 1];
+    share->x = 280;
+    share->y = 338;
+    share->width = 150;
+    share->height = 18;
+    share->left_click_handler = button_share;
 }
 
 static int num_pages(const imperium_realm *realm)
@@ -172,7 +186,24 @@ static translation_key status_text(imperium_city_status status)
 
 static int can_switch(const imperium_realm *realm, int index)
 {
-    return realm && index < realm->num_cities && realm->cities[index].id != imperium_realm_current_city_id();
+    return realm && index < realm->num_cities && realm->cities[index].id != imperium_realm_current_city_id() &&
+        !realm->cities[index].played_by[0];
+}
+
+/** A shared realm names the player; a realm that is not shared yet offers to share it. */
+static void draw_sharing(const imperium_realm *realm)
+{
+    const generic_button *share = &buttons[BUTTON_SHARE - 1];
+    if (realm->shared) {
+        int width = text_draw(translation_for(TR_IMPERIUM_SHARED_PLAYER), 280, 343, FONT_NORMAL_BLACK, 0);
+        uint8_t name[IMPERIUM_PLAYER_NAME_MAX * 2];
+        encoding_from_utf8(imperium_realm_player_name(), name, sizeof(name));
+        text_draw_ellipsized(name, 280 + width, 343, 164 - width, FONT_NORMAL_BLACK, 0);
+        return;
+    }
+    button_border_draw(share->x, share->y, share->width, share->height, data.share_focus == 1);
+    text_draw_centered(translation_for(TR_IMPERIUM_REALM_SHARE), share->x, share->y + 4, share->width,
+        FONT_NORMAL_BLACK, 0);
 }
 
 /** Advantages and disadvantages of the terrain of the city under the mouse, or of the current city. */
@@ -211,6 +242,10 @@ static void update_hover(const mouse *m)
 
 static void draw_foreground(void)
 {
+    if (time(0) - data.last_refresh >= REFRESH_SECONDS) {
+        imperium_realm_refresh();
+        data.last_refresh = time(0);
+    }
     graphics_in_dialog();
 
     outer_panel_draw(32, 32, 36, 27);
@@ -223,6 +258,7 @@ static void draw_foreground(void)
     encoding_from_utf8(realm->name, title, IMPERIUM_NAME_MAX);
     text_draw_centered(title, 48, 46, 544, FONT_LARGE_BLACK, 0);
     draw_city_state();
+    draw_sharing(realm);
 
     inner_panel_draw(48, 80, 34, 16);
     text_draw(translation_for(TR_IMPERIUM_REALM_CITY), COLUMN_NAME, 88, FONT_NORMAL_WHITE, 0);
@@ -258,6 +294,11 @@ static void draw_foreground(void)
         text_draw_number(is_current ? city_population() : city->population, '@', " ", COLUMN_POPULATION, y, font, 0);
         if (is_current) {
             text_draw(translation_for(TR_IMPERIUM_REALM_CURRENT), COLUMN_SWITCH + 8, y, FONT_NORMAL_GREEN, 0);
+        } else if (city->played_by[0]) {
+            uint8_t name[IMPERIUM_PLAYER_NAME_MAX * 2];
+            encoding_from_utf8(city->played_by, name, sizeof(name));
+            text_draw_ellipsized(name, COLUMN_SWITCH + 8, y, SWITCH_WIDTH - 8, FONT_NORMAL_PLAIN,
+                COLOR_FONT_LIGHT_GRAY);
         } else {
             const generic_button *b = &buttons[row];
             button_border_draw(b->x, b->y, b->width, b->height, data.focus_button_id == (unsigned int) row + 1);
@@ -285,9 +326,14 @@ static void draw_foreground(void)
 static void handle_input(const mouse *m, const hotkeys *h)
 {
     const imperium_realm *realm = imperium_realm_get_current();
-    int num_buttons = realm && num_pages(realm) > 1 ? NUM_BUTTONS : BUTTON_CLOSE;
+    int num_buttons = realm && num_pages(realm) > 1 ? BUTTON_NEXT : BUTTON_CLOSE;
     update_hover(mouse_in_dialog(m));
     if (generic_buttons_handle_mouse(mouse_in_dialog(m), 0, 0, buttons, num_buttons, &data.focus_button_id)) {
+        return;
+    }
+    data.share_focus = 0;
+    if (realm && !realm->shared &&
+        generic_buttons_handle_mouse(mouse_in_dialog(m), 0, 0, &buttons[BUTTON_SHARE - 1], 1, &data.share_focus)) {
         return;
     }
     if (input_go_back_requested(m, h)) {
@@ -302,7 +348,12 @@ static void button_switch(const generic_button *button)
     if (!can_switch(realm, index)) {
         return;
     }
-    if (!imperium_realm_switch_to_city(realm->cities[index].id)) {
+    imperium_switch_result result = imperium_realm_switch_to_city(realm->cities[index].id);
+    if (result == IMPERIUM_SWITCH_TAKEN) {
+        window_plain_message_dialog_show(TR_IMPERIUM_SHARED_TITLE, TR_IMPERIUM_SHARED_CITY_TAKEN_NOW, 1);
+        return;
+    }
+    if (result != IMPERIUM_SWITCH_OK) {
         window_city_show();
         window_plain_message_dialog_show(TR_IMPERIUM_MAIN_MENU, TR_IMPERIUM_SWITCH_FAILED, 1);
         return;
@@ -331,6 +382,31 @@ static void button_page(const generic_button *button)
     data.page = (data.page + button->parameter1 + pages) % pages;
 }
 
+static void share_realm(void)
+{
+    const char *folder = window_imperium_shared_select_folder();
+    if (!folder) {
+        return;
+    }
+    translation_key message;
+    switch (imperium_realm_share(folder)) {
+        case IMPERIUM_SHARE_OK: message = TR_IMPERIUM_SHARE_OK; break;
+        case IMPERIUM_SHARE_FOLDER_IN_USE: message = TR_IMPERIUM_SHARE_FOLDER_IN_USE; break;
+        default: message = TR_IMPERIUM_SHARE_FAILED; break;
+    }
+    data.last_refresh = 0;
+    window_plain_message_dialog_show(TR_IMPERIUM_SHARED_TITLE, message, 1);
+}
+
+static void button_share(const generic_button *button)
+{
+    const imperium_realm *realm = imperium_realm_get_current();
+    if (!realm || realm->shared) {
+        return;
+    }
+    window_imperium_shared_with_player_name(share_realm);
+}
+
 static void button_close(const generic_button *button)
 {
     window_advisors_show();
@@ -340,6 +416,7 @@ void window_imperium_realm_show(void)
 {
     init_buttons();
     data.hover_index = -1;
+    data.last_refresh = 0;
     window_type window = {
         WINDOW_IMPERIUM_REALM,
         window_advisors_draw_dialog_background,

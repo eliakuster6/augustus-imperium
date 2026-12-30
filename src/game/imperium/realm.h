@@ -13,11 +13,17 @@
  *
  * A saved game belongs to a realm when it carries two hidden scenario variables (realm id and
  * city id). The save format itself does not change.
+ *
+ * A realm can be shared with other players through a cloud folder (see game/imperium/shared_realm.h).
+ * Then every city has a file of its own in that folder, the player who plays a city holds its lock and
+ * the others cannot open it until the player leaves. <savegame folder>/imperium/shared.txt remembers the
+ * shared realms of this computer and the name of the player.
  */
 
 #include "game/campaign/provinces.h"
 #include "game/imperium/random_map.h"
 #include "game/imperium/region.h"
+#include "game/imperium/shared_realm.h"
 #include "game/imperium/terrain_type.h"
 #include "game/resource.h"
 
@@ -57,6 +63,9 @@ typedef struct {
     int population;
     int soldiers;
     int production[RESOURCE_MAX]; /**< Average production per month, in hundredths of a cart load */
+    int year;                     /**< Shared realm: date the city has reached */
+    int month;
+    char played_by[IMPERIUM_PLAYER_NAME_MAX]; /**< Shared realm: another player who plays the city right now */
 } imperium_city;
 
 typedef struct {
@@ -67,7 +76,32 @@ typedef struct {
     int month;
     int num_cities;
     imperium_city cities[IMPERIUM_MAX_CITIES];
+    int shared;                   /**< Whether the realm lives in a shared folder */
 } imperium_realm;
+
+typedef enum {
+    IMPERIUM_SWITCH_FAILED = 0,
+    IMPERIUM_SWITCH_OK = 1,
+    IMPERIUM_SWITCH_TAKEN = 2     /**< Another player plays the city */
+} imperium_switch_result;
+
+typedef enum {
+    IMPERIUM_SHARE_OK = 0,
+    IMPERIUM_SHARE_NOT_POSSIBLE,  /**< No local realm is played */
+    IMPERIUM_SHARE_FOLDER_IN_USE, /**< The folder already holds a realm */
+    IMPERIUM_SHARE_FAILED
+} imperium_share_result;
+
+typedef enum {
+    IMPERIUM_OPEN_OK = 0,
+    IMPERIUM_OPEN_OTHER_VERSION,  /**< Opened, but the realm was shared with another version of the game */
+    IMPERIUM_OPEN_NO_REALM
+} imperium_open_result;
+
+typedef enum {
+    IMPERIUM_UPDATE_NONE = 0,
+    IMPERIUM_UPDATE_CITY_LOST     /**< Another player took the city we played: leave it */
+} imperium_update_result;
 
 /**
  * Whether there is a realm that can be continued.
@@ -133,9 +167,8 @@ int imperium_realm_start_war(imperium_region region);
 /**
  * Saves the current city and loads another city of the realm.
  * Afterwards the caller shows the city window.
- * @return 1 on success
  */
-int imperium_realm_switch_to_city(int city_id);
+imperium_switch_result imperium_realm_switch_to_city(int city_id);
 
 /**
  * Changes the status of the current city (e.g. when an outpost is pacified) and saves the realm file.
@@ -176,5 +209,81 @@ void imperium_realm_change_province(int city_id, int percent);
  * @param filename File the game was saved to
  */
 void imperium_realm_on_game_saved(const char *filename);
+
+// --- shared realms ---
+
+/**
+ * Name of the player on this computer (UTF-8), empty if it was never entered.
+ */
+const char *imperium_realm_player_name(void);
+
+/**
+ * Remembers the name of the player on this computer.
+ */
+void imperium_realm_set_player_name(const char *name_utf8);
+
+/**
+ * Whether the realm that was played last is shared.
+ */
+int imperium_realm_last_is_shared(void);
+
+/**
+ * Copies the realm of the current city into a shared folder. From then on the shared copy is played.
+ */
+imperium_share_result imperium_realm_share(const char *folder);
+
+/**
+ * Opens the shared realm in the folder, without playing a city yet.
+ */
+imperium_open_result imperium_realm_open_shared(const char *folder);
+
+/**
+ * Opens the shared realm that was played last, without playing a city yet.
+ * @return 1 on success
+ */
+int imperium_realm_open_last_shared(void);
+
+/**
+ * The shared realm that was opened, also when none of its cities is played.
+ * The cities are read again from the folder with imperium_realm_refresh().
+ */
+const imperium_realm *imperium_realm_get_shared(void);
+
+/**
+ * Reads the cities of the shared realm and who plays them again from the folder.
+ */
+void imperium_realm_refresh(void);
+
+/**
+ * Plays a city of the opened shared realm: takes its lock and loads it.
+ * Afterwards the caller shows the city window.
+ */
+imperium_switch_result imperium_realm_play_shared_city(int city_id);
+
+/**
+ * Removes the locks of other players from a city, when they are surely gone.
+ */
+void imperium_realm_break_lock(int city_id);
+
+/**
+ * The player who took the city we played, after IMPERIUM_UPDATE_CITY_LOST.
+ */
+const char *imperium_realm_lost_to(void);
+
+/**
+ * Called every frame: keeps the lock of the city alive and saves it when a month has passed.
+ */
+imperium_update_result imperium_realm_update(void);
+
+/**
+ * Called once a month: a city of a shared realm is saved, so the others can go on from there.
+ */
+void imperium_realm_update_monthly(void);
+
+/**
+ * Called before the current game ends (main menu, quitting, loading another game): a city of a shared
+ * realm is saved and its lock is released.
+ */
+void imperium_realm_leave_city(void);
 
 #endif // GAME_IMPERIUM_REALM_H

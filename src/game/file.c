@@ -465,6 +465,7 @@ int game_file_start_scenario_by_name(const uint8_t *scenario_name)
 
 int game_file_load_saved_game(const char *filename)
 {
+    imperium_realm_leave_city();
     game_campaign_suspend();
     int result = game_file_io_read_saved_game(filename, 0);
     if (result != FILE_LOAD_SUCCESS) {

@@ -18,6 +18,7 @@
 #include "game/campaign.h"
 #include "game/file.h"
 #include "game/file_editor.h"
+#include "game/imperium/realm.h"
 #include "game/settings.h"
 #include "game/speed.h"
 #include "game/state.h"
@@ -36,6 +37,7 @@
 #include "sound/system.h"
 #include "translation/translation.h"
 #include "window/editor/map.h"
+#include "window/imperium_shared.h"
 #include "window/logo.h"
 #include "window/main_menu.h"
 
@@ -236,6 +238,9 @@ void game_run(void)
             break;
         }
     }
+    if (imperium_realm_update() == IMPERIUM_UPDATE_CITY_LOST) {
+        window_imperium_shared_city_lost_show();
+    }
 }
 
 void game_draw(void)
@@ -257,6 +262,7 @@ void game_display_fps(int fps)
 
 void game_exit(void)
 {
+    imperium_realm_leave_city();
     video_shutdown();
     settings_save();
     config_save();

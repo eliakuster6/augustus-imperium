@@ -472,6 +472,7 @@ set(GAME_FILES
     ${PROJECT_SOURCE_DIR}/src/game/imperium/outpost.c
     ${PROJECT_SOURCE_DIR}/src/game/imperium/random_map.c
     ${PROJECT_SOURCE_DIR}/src/game/imperium/realm.c
+    ${PROJECT_SOURCE_DIR}/src/game/imperium/shared_realm.c
     ${PROJECT_SOURCE_DIR}/src/game/imperium/region.c
     ${PROJECT_SOURCE_DIR}/src/game/imperium/terrain_type.c
     ${PROJECT_SOURCE_DIR}/src/game/imperium/war.c
@@ -762,6 +763,7 @@ set(WINDOW_FILES
     ${PROJECT_SOURCE_DIR}/src/window/imperium_provinces.c
     ${PROJECT_SOURCE_DIR}/src/window/imperium_random_map.c
     ${PROJECT_SOURCE_DIR}/src/window/imperium_realm.c
+    ${PROJECT_SOURCE_DIR}/src/window/imperium_shared.c
     ${PROJECT_SOURCE_DIR}/src/window/imperium_regions.c
     ${PROJECT_SOURCE_DIR}/src/window/imperium_war.c
     ${PROJECT_SOURCE_DIR}/src/window/text_input.c
