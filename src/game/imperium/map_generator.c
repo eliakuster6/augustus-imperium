@@ -48,6 +48,8 @@ static struct {
     int component_size[MAX_TILES + 1];
     int queue[MAX_TILES];
     int candidates[MAX_TILES];
+    int visit_mark[MAX_TILES];
+    int visit_round;
 } g;
 
 // --- random numbers ---
@@ -304,6 +306,125 @@ static void clear_around(map_generator_point p)
     }
 }
 
+/**
+ * Where the game will put the flag of a point: like map_tiles_add_entry_exit_flags(), the first clear tile
+ * (land or meadow) in growing squares around the point, row by row. Returns -1 if there is none.
+ */
+static int flag_offset(int x, int y)
+{
+    for (int radius = 1; radius < 10; radius++) {
+        for (int yy = y - radius; yy <= y + radius; yy++) {
+            for (int xx = x - radius; xx <= x + radius; xx++) {
+                if (!is_inside(xx, yy) || (xx == x && yy == y)) {
+                    continue;
+                }
+                uint8_t t = *tile(xx, yy);
+                if (t == GEN_TILE_LAND || t == GEN_TILE_MEADOW) {
+                    return offset(xx, yy);
+                }
+            }
+        }
+    }
+    return -1;
+}
+
+/** Counts the passable tiles reachable from a tile through direct neighbours, stopping at the limit. */
+static int count_reachable(int start, int limit)
+{
+    static const int DX[4] = { 1, -1, 0, 0 };
+    static const int DY[4] = { 0, 0, 1, -1 };
+    if (++g.visit_round == 0) {
+        memset(g.visit_mark, 0, sizeof(g.visit_mark));
+        g.visit_round = 1;
+    }
+    int head = 0;
+    int tail = 0;
+    g.queue[tail++] = start;
+    g.visit_mark[start] = g.visit_round;
+    while (head < tail && tail < limit) {
+        int i = g.queue[head++];
+        int x = i % g.w;
+        int y = i / g.w;
+        for (int d = 0; d < 4; d++) {
+            int nx = x + DX[d];
+            int ny = y + DY[d];
+            if (!is_inside(nx, ny)) {
+                continue;
+            }
+            int n = offset(nx, ny);
+            if (g.visit_mark[n] != g.visit_round && is_passable(g.r->tiles[n])) {
+                g.visit_mark[n] = g.visit_round;
+                g.queue[tail++] = n;
+            }
+        }
+    }
+    return tail;
+}
+
+/**
+ * Whether a point stays connected to its land once the game has put its flag, which blocks its tile like rock,
+ * next to it. clear_around() runs first, as it will for the chosen points.
+ */
+static int stays_open(int candidate, int land_size)
+{
+    int x = candidate % g.w;
+    int y = candidate / g.w;
+    uint8_t saved[9];
+    for (int dy = -1; dy <= 1; dy++) {
+        for (int dx = -1; dx <= 1; dx++) {
+            if (is_inside(x + dx, y + dy)) {
+                saved[(dy + 1) * 3 + dx + 1] = *tile(x + dx, y + dy);
+            }
+        }
+    }
+    map_generator_point p = { x, y };
+    clear_around(p);
+    int flag = flag_offset(x, y);
+    uint8_t flag_tile = 0;
+    if (flag >= 0) {
+        flag_tile = g.r->tiles[flag];
+        g.r->tiles[flag] = GEN_TILE_ROCK;
+    }
+    int needed = land_size / 2;
+    int open = count_reachable(candidate, needed + 1) > needed;
+    if (flag >= 0) {
+        g.r->tiles[flag] = flag_tile;
+    }
+    for (int dy = -1; dy <= 1; dy++) {
+        for (int dx = -1; dx <= 1; dx++) {
+            if (is_inside(x + dx, y + dy)) {
+                *tile(x + dx, y + dy) = saved[(dy + 1) * 3 + dx + 1];
+            }
+        }
+    }
+    return open;
+}
+
+/**
+ * Returns the chosen candidate if its flag cannot wall it in, otherwise the nearest candidate that stays open.
+ * Draws no random numbers, so maps whose points were open keep their layout.
+ */
+static int open_candidate(int count, int chosen, int land_size)
+{
+    if (stays_open(chosen, land_size)) {
+        return chosen;
+    }
+    int chosen_x = chosen % g.w;
+    int chosen_y = chosen / g.w;
+    int best = chosen;
+    int best_distance = -1;
+    for (int c = 0; c < count; c++) {
+        int x = g.candidates[c] % g.w;
+        int y = g.candidates[c] / g.w;
+        int d = distance_squared(x, y, chosen_x, chosen_y);
+        if ((best_distance < 0 || d < best_distance) && stays_open(g.candidates[c], land_size)) {
+            best_distance = d;
+            best = g.candidates[c];
+        }
+    }
+    return best;
+}
+
 static void shuffle_candidates(int count)
 {
     for (int i = count - 1; i > 0; i--) {
@@ -401,9 +522,11 @@ static int place_land_points(void)
     }
     // two sweeps: the farthest tile from a random one, then the farthest from that
     int start = g.candidates[random_below(count)];
-    int entry = farthest_candidate(count, start % g.w, start / g.w);
+    int land_size = g.component_size[land];
+    int entry = open_candidate(count, farthest_candidate(count, start % g.w, start / g.w), land_size);
     g.r->entry = point_from_offset(entry);
-    g.r->exit = point_from_offset(farthest_candidate(count, entry % g.w, entry / g.w));
+    g.r->exit = point_from_offset(open_candidate(count, farthest_candidate(count, entry % g.w, entry / g.w),
+        land_size));
     clear_around(g.r->entry);
     clear_around(g.r->exit);
 
