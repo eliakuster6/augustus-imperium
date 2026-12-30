@@ -720,6 +720,19 @@ int scenario_invasion_start_from_caesar(int size)
     return 0;
 }
 
+int scenario_invasion_start_praetorians(int size)
+{
+    if (game_cheat_disabled_invasions()) {
+        return 0;
+    }
+    data.last_action_army_id++;
+    if (data.last_action_army_id < ACTION_ARMY_ID_START || data.last_action_army_id >= MAX_ENEMY_ARMIES) {
+        data.last_action_army_id = ACTION_ARMY_ID_START;
+    }
+    enemy_army_clear(data.last_action_army_id);
+    return start_invasion(ENEMY_11_CAESAR, size, 0, FORMATION_ATTACK_BEST_BUILDINGS, data.last_action_army_id) > 0;
+}
+
 void scenario_invasion_start_from_cheat(void)
 {
     // leaving this one out of the disabled_invasions check - no reason for cheat to stop cheats
