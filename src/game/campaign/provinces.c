@@ -375,7 +375,7 @@ static formation *find_legion_needing_soldiers(void)
     return 0;
 }
 
-static int send_recruits(int recruits)
+int campaign_provinces_send_recruits(int recruits)
 {
     const map_tile *entry = city_map_entry_point();
     int sent = 0;
@@ -440,7 +440,7 @@ static void deliver(void)
             delivered_anything = 1;
         }
     }
-    if (send_recruits(campaign_provinces_recruits_per_delivery() / share) > 0) {
+    if (campaign_provinces_send_recruits(campaign_provinces_recruits_per_delivery() / share) > 0) {
         delivered_anything = 1;
     }
     if (delivered_anything) {

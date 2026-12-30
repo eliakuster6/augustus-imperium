@@ -2635,13 +2635,15 @@ static translation_string all_strings[] = {
     {TR_IMPERIUM_SEND_NO_PLAYER, "No other player yet"},
     {TR_IMPERIUM_SEND_MESSAGE, "Message:"},
     {TR_IMPERIUM_SEND_WRITE, "Click to write a message"},
-    {TR_IMPERIUM_SEND_HINT, "Money and goods leave your city at once. The other city gets them at the start of the next month in which somebody plays it. Goods that find no room in its warehouses wait for the next month. Messages reach the player as soon as they play any city of the realm."},
+    {TR_IMPERIUM_SEND_HINT, "Money and goods leave your city at once. The other city gets them at the start of the next month in which somebody plays it. Goods without room in its warehouses and soldiers without room in its forts wait for the next month. Messages reach the player as soon as they play any city of the realm."},
     {TR_IMPERIUM_SEND_BUTTON, "Send"},
     {TR_IMPERIUM_SEND_DONE, "Sent."},
     {TR_IMPERIUM_SEND_FAILED, "It could not be sent. Do you still have the money and goods, and can the shared folder be written?"},
     {TR_IMPERIUM_NOTICE_DELIVERY, "A delivery arrived"},
     {TR_IMPERIUM_NOTICE_MESSAGE, "Message"},
     {TR_IMPERIUM_NOTICE_FROM, "From: "},
+    {TR_IMPERIUM_SEND_SOLDIERS, "Soldiers:"},
+    {TR_IMPERIUM_NOTICE_SOLDIERS, "soldiers"},
 };
 
 void translation_english(const translation_string **strings, int *num_strings)

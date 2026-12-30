@@ -320,6 +320,11 @@ imperium_update_result imperium_realm_update(void);
 int imperium_realm_send_shipment(int city_id, const imperium_shipment *shipment);
 
 /**
+ * Soldiers of the current city that can be sent away: those of legions that are not in a distant battle.
+ */
+int imperium_realm_available_soldiers(void);
+
+/**
  * Sends a message to another player of the shared realm.
  * @return 1 on success
  */
