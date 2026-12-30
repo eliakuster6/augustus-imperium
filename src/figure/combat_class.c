@@ -89,7 +89,8 @@ int combat_class_formation_attack_modifier(int is_legion, int layout, int is_hal
     if (!is_halted) {
         return 0;
     }
-    if (layout == FORMATION_TORTOISE) {
+    // the in-game tortoise is FORMATION_COLUMN (FORMATION_TORTOISE is never selectable for legionaries)
+    if (layout == FORMATION_COLUMN) {
         return -3;
     }
     if (is_line(layout) && defender == COMBAT_CLASS_FOOT) {
@@ -138,5 +139,5 @@ int combat_class_missile_modifier(combat_class target, int target_is_legion, int
 
 int combat_class_missile_protected(int target_is_legionary, int layout, int is_halted)
 {
-    return target_is_legionary && is_halted && (layout == FORMATION_COLUMN || layout == FORMATION_TORTOISE);
+    return target_is_legionary && is_halted && layout == FORMATION_COLUMN;
 }

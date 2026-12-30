@@ -158,7 +158,7 @@ static void missile_hit_target(figure *f, int target_id, figure_type legionary_t
     if (damage_inflicted < 0) {
         damage_inflicted = 0;
     }
-    // Imperium: both closed formations (column and tortoise) hold their shields against missiles
+    // Imperium: the tortoise (FORMATION_COLUMN) holds its shields against missiles
     if (combat_class_missile_protected(target->type == legionary_type, m->layout, m->is_halted)) {
         damage_inflicted = 1;
     }
