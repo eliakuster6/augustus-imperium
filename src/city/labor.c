@@ -291,7 +291,7 @@ static void calculate_workers_needed_per_category(void)
             continue;
         }
 
-        city_data.labor.categories[category - 1].workers_needed += building_get_laborers(b->type);
+        city_data.labor.categories[category - 1].workers_needed += building_get_required_workers(b);
 
         city_data.labor.categories[category - 1].total_houses_covered += b->houses_covered;
         city_data.labor.categories[category - 1].buildings++;
@@ -492,7 +492,7 @@ static void allocate_workers_to_non_water_buildings(void)
                 continue;
             }
 
-            int required_workers = model_get_building(b->type)->laborers;
+            int required_workers = building_get_required_workers(b);
             if (category_workers_needed[cat - 1]) {
                 int num_workers = calc_adjust_with_percentage(
                     city_data.labor.categories[cat - 1].workers_allocated,
@@ -532,7 +532,7 @@ static void allocate_workers_to_non_water_buildings(void)
                 continue;
             }
             if (b->percentage_houses_covered > 0 && category_workers_needed[cat - 1]) {
-                int required_workers = model_get_building(b->type)->laborers;
+                int required_workers = building_get_required_workers(b);
                 if (b->num_workers < required_workers) {
                     int needed = required_workers - b->num_workers;
                     if (needed > category_workers_needed[cat - 1]) {

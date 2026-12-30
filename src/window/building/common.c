@@ -5,6 +5,9 @@
 #include "building/monument.h"
 #include "building/properties.h"
 #include "city/labor.h"
+#include "graphics/button.h"
+#include "graphics/generic_button.h"
+#include "graphics/window.h"
 #include "city/population.h"
 #include "city/resource.h"
 #include "city/view.h"
@@ -116,6 +119,64 @@ void window_building_draw_levy(int amount, int x_offset, int y_offset)
     }
 } ***/
 
+#define WORKFORCE_BUTTON_WIDTH 136
+#define WORKFORCE_BUTTON_HEIGHT 18
+
+static void button_workforce(const generic_button *button);
+
+static generic_button workforce_buttons[] = {
+    {0, 0, WORKFORCE_BUTTON_WIDTH, WORKFORCE_BUTTON_HEIGHT, button_workforce, 0, 0, 0}
+};
+
+static struct {
+    int building_id;
+} workforce;
+
+static void button_workforce(const generic_button *button)
+{
+    building *b = building_get(workforce.building_id);
+    if (!b->id || !building_workforce_is_adjustable(b->type)) {
+        return;
+    }
+    building_cycle_workforce_percentage(b);
+    city_labor_update();
+    window_invalidate();
+}
+
+void window_building_draw_workforce_button(building_info_context *c)
+{
+    if (!c->workforce_button.active) {
+        return;
+    }
+    const building *b = building_get(c->building_id);
+    int x = c->workforce_button.x_offset;
+    int y = c->workforce_button.y_offset;
+    button_border_draw(x, y, WORKFORCE_BUTTON_WIDTH, WORKFORCE_BUTTON_HEIGHT, c->workforce_button.focus);
+    int width = text_get_width(translation_for(TR_IMPERIUM_WORKFORCE), FONT_NORMAL_WHITE) +
+        text_get_number_width(building_get_workforce_percentage(b), '@', " %", FONT_NORMAL_WHITE) + 4;
+    int text_x = x + (WORKFORCE_BUTTON_WIDTH - width) / 2;
+    text_x += text_draw(translation_for(TR_IMPERIUM_WORKFORCE), text_x, y + 4, FONT_NORMAL_WHITE, 0) + 4;
+    text_draw_number(building_get_workforce_percentage(b), '@', " %", text_x, y + 4, FONT_NORMAL_WHITE, 0);
+}
+
+int window_building_handle_mouse_workforce_button(const mouse *m, building_info_context *c)
+{
+    if (!c->workforce_button.active) {
+        c->workforce_button.focus = 0;
+        return 0;
+    }
+    workforce.building_id = c->building_id;
+    return generic_buttons_handle_mouse(m, c->workforce_button.x_offset, c->workforce_button.y_offset,
+        workforce_buttons, 1, &c->workforce_button.focus);
+}
+
+void window_building_get_workforce_tooltip(const building_info_context *c, int *translation)
+{
+    if (c->workforce_button.active && c->workforce_button.focus) {
+        *translation = TR_IMPERIUM_WORKFORCE_TOOLTIP;
+    }
+}
+
 static void draw_employment_details(building_info_context *c, building *b, int y_offset, int text_id)
 {
     y_offset += c->y_offset;
@@ -127,7 +188,12 @@ static void draw_employment_details(building_info_context *c, building *b, int y
         y_offset -= 10;
     }
 
-    int laborers_needed = building_get_laborers(b->type);
+    int laborers_needed = building_get_required_workers(b);
+    if (laborers_needed && building_workforce_is_adjustable(b->type)) {
+        c->workforce_button.active = 1;
+        c->workforce_button.x_offset = c->x_offset + BLOCK_SIZE * c->width_blocks - 24 - WORKFORCE_BUTTON_WIDTH;
+        c->workforce_button.y_offset = y_offset + 40;
+    }
     if (laborers_needed) {
         if (b->state == BUILDING_STATE_MOTHBALLED) {
             int width = lang_text_draw_amount(8, 12, b->num_workers,
