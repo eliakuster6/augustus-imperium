@@ -8,6 +8,7 @@
 #include "core/config.h"
 #include "core/image.h"
 #include "figure/combat.h"
+#include "figure/enemy_variant.h"
 #include "figure/formation.h"
 #include "figure/formation_enemy.h"
 #include "figure/formation_layout.h"
@@ -56,7 +57,7 @@ static void enemy_initial(figure *f, formation *m)
     }
     if (f->type == FIGURE_ENEMY43_SPEAR || f->type == FIGURE_ENEMY46_CAMEL ||
         f->type == FIGURE_ENEMY51_SPEAR || f->type == FIGURE_ENEMY52_MOUNTED_ARCHER ||
-        f->type == FIGURE_ENEMY_CATAPULT) {
+        f->type == FIGURE_ENEMY_SLINGER || f->type == FIGURE_ENEMY_CATAPULT) {
         // missile throwers
         f->wait_ticks_missile++;
         map_point tile = { 0, 0 };
@@ -169,8 +170,9 @@ static void enemy_fighting(figure *f, const formation *m)
     if (!m->recent_fight) {
         f->action_state = FIGURE_ACTION_151_ENEMY_INITIAL;
     }
-    if (f->type != FIGURE_ENEMY46_CAMEL && f->type != FIGURE_ENEMY47_ELEPHANT) {
-        if (f->type == FIGURE_ENEMY48_CHARIOT || f->type == FIGURE_ENEMY52_MOUNTED_ARCHER) {
+    figure_type sound_type = figure_enemy_variant_look_alike(f->type, m->enemy_type);
+    if (sound_type != FIGURE_ENEMY46_CAMEL && sound_type != FIGURE_ENEMY47_ELEPHANT) {
+        if (sound_type == FIGURE_ENEMY48_CHARIOT || sound_type == FIGURE_ENEMY52_MOUNTED_ARCHER) {
             if (city_sound_update_march_horse()) {
                 sound_effect_play(SOUND_EFFECT_HORSE_MOVING);
             }
@@ -753,4 +755,25 @@ void figure_enemy_catapult_action(figure *f)
         f->image_id = assets_get_image_id("Warriors", "catapult_ne_01") + dir;
     }
 
+}
+
+// Imperium: the new enemy types move and look like an existing type of their nation,
+// but keep their own type, so they fight with their own values
+void figure_enemy_variant_action(figure *f)
+{
+    const formation *m = formation_get(f->formation_id);
+    switch (figure_enemy_variant_look_alike(f->type, m->enemy_type)) {
+        case FIGURE_ENEMY43_SPEAR: figure_enemy43_spear_action(f); break;
+        case FIGURE_ENEMY44_SWORD: figure_enemy44_sword_action(f); break;
+        case FIGURE_ENEMY45_SWORD: figure_enemy45_sword_action(f); break;
+        case FIGURE_ENEMY46_CAMEL: figure_enemy_camel_action(f); break;
+        case FIGURE_ENEMY49_FAST_SWORD: figure_enemy49_fast_sword_action(f); break;
+        case FIGURE_ENEMY50_SWORD: figure_enemy50_sword_action(f); break;
+        case FIGURE_ENEMY51_SPEAR: figure_enemy51_spear_action(f); break;
+        case FIGURE_ENEMY52_MOUNTED_ARCHER: figure_enemy52_mounted_archer_action(f); break;
+        default: figure_enemy44_sword_action(f); break;
+    }
+    if (f->type == FIGURE_ENEMY_SHIELD_WALL) {
+        f->speed_multiplier = 1; // the shield wall marches slowly, whoever it belongs to
+    }
 }

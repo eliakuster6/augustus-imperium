@@ -9,6 +9,7 @@
 #include "game/resource.h"
 #include "game/save_version.h"
 #include "empire/city.h"
+#include "figure/enemy_variant.h"
 #include "figure/name.h"
 #include "figure/properties.h"
 #include "figure/route.h"
@@ -220,7 +221,8 @@ int figure_is_dead(const figure *f)
 
 int figure_is_enemy(const figure *f)
 {
-    return (f->type >= FIGURE_ENEMY43_SPEAR && f->type <= FIGURE_ENEMY_CAESAR_LEGIONARY) || f->type == FIGURE_ENEMY_CATAPULT;
+    return (f->type >= FIGURE_ENEMY43_SPEAR && f->type <= FIGURE_ENEMY_CAESAR_LEGIONARY) ||
+        f->type == FIGURE_ENEMY_CATAPULT || figure_enemy_is_variant(f->type);
 }
 
 int figure_is_melee_enemy(const figure *f)
@@ -231,6 +233,7 @@ int figure_is_melee_enemy(const figure *f)
         case FIGURE_ENEMY49_FAST_SWORD:
         case FIGURE_ENEMY50_SWORD:
         case FIGURE_ENEMY53_AXE:
+        case FIGURE_ENEMY_SHIELD_WALL:
             return 1;
         default:
             return 0;
@@ -243,6 +246,7 @@ int figure_is_ranged_enemy(const figure *f)
         /* Spear-throwers / javelin / bows / siege */
         case FIGURE_ENEMY43_SPEAR:
         case FIGURE_ENEMY51_SPEAR:
+        case FIGURE_ENEMY_SLINGER:
             return 1;
         default:
             return 0;
@@ -257,6 +261,7 @@ int figure_is_mounted_enemy(const figure *f)
         case FIGURE_ENEMY47_ELEPHANT:
         case FIGURE_ENEMY48_CHARIOT:
         case FIGURE_ENEMY52_MOUNTED_ARCHER:
+        case FIGURE_ENEMY_CATAPHRACT:
             return 1;
         default:
             return 0;
