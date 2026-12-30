@@ -2625,6 +2625,23 @@ static translation_string all_strings[] = {
     {TR_IMPERIUM_MARKET_MODE_EVEN, "Even"},
     {TR_IMPERIUM_MARKET_MODE_BY_LEVEL, "By house level"},
     {TR_IMPERIUM_MARKET_MODE_TOOLTIP, "Click to change how the market shares its goods among the houses within 40 tiles. Even: if stock is short, every house gets the same share of what it is missing. By house level: the finest houses are filled first, the rest goes to the next level."},
+    {TR_IMPERIUM_SEND_TITLE, "Send delivery"},
+    {TR_IMPERIUM_SEND_TO_CITY, "To city:"},
+    {TR_IMPERIUM_SEND_NO_CITY, "No other city"},
+    {TR_IMPERIUM_SEND_MONEY, "Denarii:"},
+    {TR_IMPERIUM_SEND_GOODS, "Goods (loads):"},
+    {TR_IMPERIUM_SEND_NOTHING, "Nothing"},
+    {TR_IMPERIUM_SEND_TO_PLAYER, "Message to:"},
+    {TR_IMPERIUM_SEND_NO_PLAYER, "No other player yet"},
+    {TR_IMPERIUM_SEND_MESSAGE, "Message:"},
+    {TR_IMPERIUM_SEND_WRITE, "Click to write a message"},
+    {TR_IMPERIUM_SEND_HINT, "Money and goods leave your city at once. The other city gets them at the start of the next month in which somebody plays it. Goods that find no room in its warehouses wait for the next month. Messages reach the player as soon as they play any city of the realm."},
+    {TR_IMPERIUM_SEND_BUTTON, "Send"},
+    {TR_IMPERIUM_SEND_DONE, "Sent."},
+    {TR_IMPERIUM_SEND_FAILED, "It could not be sent. Do you still have the money and goods, and can the shared folder be written?"},
+    {TR_IMPERIUM_NOTICE_DELIVERY, "A delivery arrived"},
+    {TR_IMPERIUM_NOTICE_MESSAGE, "Message"},
+    {TR_IMPERIUM_NOTICE_FROM, "From: "},
 };
 
 void translation_english(const translation_string **strings, int *num_strings)

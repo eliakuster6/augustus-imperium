@@ -11,8 +11,9 @@
  *   cities/city<id>.xml           what the realm knows about a city, written by the player holding its lock
  *   cities/city<id>.svx           saved game of a city, written by the player holding its lock
  *   locks/city<id>.<player>.lock  lock of a city, written by that player only
- *   inbox/city<id>/<time>-<player>-<n>.txt  what other players sent to a city, removed by the player who
- *                                 opens the city next (crises, deliveries, messages, soldiers)
+ *   inbox/city<id>/<time>-<player>-<n>.txt  what other players sent to a city (crises, deliveries,
+ *                                 soldiers), removed by the player who opens the city next
+ *   inbox/player-<name>/...       messages to a player, removed by that player
  *
  * A player holds the lock of the city they play. Nobody else can open that city. The lock carries a
  * heartbeat. A lock whose heartbeat did not change for IMPERIUM_SHARED_LOCK_STALE_SECONDS, as seen from this
@@ -115,16 +116,28 @@ void imperium_shared_lock_break(const char *folder, int city_id, const char *pla
 int imperium_shared_count_players(const char *folder);
 
 /**
- * Puts an entry into the inbox of a city. The entry is a short text of key=value lines.
- * @return 1 on success
+ * Name of the inbox of a city.
  */
-int imperium_shared_inbox_put(const char *folder, int city_id, const char *player, const char *text);
+const char *imperium_shared_city_box(int city_id);
 
 /**
- * Calls the callback for every entry in the inbox of a city, oldest first.
+ * Name of the inbox of a player.
+ */
+const char *imperium_shared_player_box(const char *player);
+
+/**
+ * Puts an entry into an inbox. The entry is a short text of key=value lines.
+ * @param box imperium_shared_city_box() or imperium_shared_player_box()
+ * @param player The player who sends it
+ * @return 1 on success
+ */
+int imperium_shared_inbox_put(const char *folder, const char *box, const char *player, const char *text);
+
+/**
+ * Calls the callback for every entry in an inbox, oldest first.
  * @param callback Gets the path of the entry and its text
  */
-void imperium_shared_inbox_read(const char *folder, int city_id, void (*callback)(const char *path, const char *text));
+void imperium_shared_inbox_read(const char *folder, const char *box, void (*callback)(const char *path, const char *text));
 
 /**
  * Removes an entry from an inbox.

@@ -23,6 +23,7 @@
 #include "window/popup_dialog.h"
 #include "window/text_input.h"
 
+#include <stdio.h>
 #include <string.h>
 #include <time.h>
 
@@ -308,6 +309,75 @@ void window_imperium_shared_city_lost_show(void)
     encoding_from_utf8(imperium_realm_lost_to(), data.message_extra, sizeof(data.message_extra));
     window_plain_message_dialog_show_with_extra(TR_IMPERIUM_SHARED_TITLE, TR_IMPERIUM_SHARED_CITY_LOST,
         data.message_extra, 0);
+}
+
+// --- notice: a delivery or message from another player ---
+
+static struct {
+    imperium_notice notice;
+    unsigned int focus;
+} notice_data;
+
+static void button_notice_ok(const generic_button *button)
+{
+    window_go_back();
+}
+
+static generic_button notice_buttons[] = {
+    {272, 376, 96, 24, button_notice_ok},
+};
+
+static void draw_notice_background(void)
+{
+    window_draw_underlying_window();
+}
+
+static void draw_notice_foreground(void)
+{
+    graphics_in_dialog();
+    outer_panel_draw(80, 96, 30, 20);
+    const imperium_notice *n = &notice_data.notice;
+    text_draw_centered(translation_for(n->type == IMPERIUM_NOTICE_MESSAGE ?
+        TR_IMPERIUM_NOTICE_MESSAGE : TR_IMPERIUM_NOTICE_DELIVERY), 80, 112, 480, FONT_LARGE_BLACK, 0);
+    int width = text_draw(translation_for(TR_IMPERIUM_NOTICE_FROM), 112, 152, FONT_NORMAL_BLACK, 0);
+    char from[IMPERIUM_PLAYER_NAME_MAX + IMPERIUM_NAME_MAX + 8];
+    if (n->from_city[0]) {
+        snprintf(from, sizeof(from), "%s (%s)", n->from, n->from_city);
+    } else {
+        snprintf(from, sizeof(from), "%s", n->from);
+    }
+    uint8_t text[IMPERIUM_NOTICE_TEXT_MAX * 2];
+    encoding_from_utf8(from, text, sizeof(text));
+    text_draw(text, 112 + width, 152, FONT_NORMAL_BLACK, 0);
+    encoding_from_utf8(n->text, text, sizeof(text));
+    text_draw_multiline(text, 112, 180, 416, 0, FONT_NORMAL_BLACK, 0);
+    const generic_button *ok = &notice_buttons[0];
+    button_border_draw(ok->x, ok->y, ok->width, ok->height, notice_data.focus == 1);
+    text_draw_centered(translation_for(TR_BUTTON_OK), ok->x, ok->y + 6, ok->width, FONT_NORMAL_BLACK, 0);
+    graphics_reset_dialog();
+}
+
+static void handle_notice_input(const mouse *m, const hotkeys *h)
+{
+    if (generic_buttons_handle_mouse(mouse_in_dialog(m), 0, 0, notice_buttons, 1, &notice_data.focus)) {
+        return;
+    }
+    if (input_go_back_requested(m, h) || h->enter_pressed) {
+        window_go_back();
+    }
+}
+
+void window_imperium_shared_notice_show(const imperium_notice *notice)
+{
+    notice_data.notice = *notice;
+    notice_data.focus = 0;
+    window_type window = {
+        WINDOW_IMPERIUM_NOTICE,
+        draw_notice_background,
+        draw_notice_foreground,
+        handle_notice_input
+    };
+    window_show(&window);
 }
 
 static void player_name_entered(const uint8_t *name)
