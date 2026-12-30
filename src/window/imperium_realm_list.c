@@ -16,16 +16,20 @@
 #include "translation/translation.h"
 #include "window/imperium_menu.h"
 #include "window/plain_message_dialog.h"
+#include "window/text_input.h"
 
 #define ROW_HEIGHT 20
 #define TABLE_Y 108
 #define COLUMN_NAME 60
-#define NAME_WIDTH 182
-#define COLUMN_WHERE 250
-#define COLUMN_CITIES 360
-#define COLUMN_DATE 410
-#define COLUMN_LOAD 496
-#define LOAD_WIDTH 84
+#define NAME_WIDTH 168
+#define COLUMN_WHERE 236
+#define COLUMN_CITIES 296
+#define COLUMN_DATE 350
+#define COLUMN_RENAME 428
+#define RENAME_WIDTH 84
+#define COLUMN_LOAD 518
+#define LOAD_WIDTH 64
+#define REALM_NAME_LENGTH 30
 #define ROWS_PER_PAGE 11
 #define BOTTOM_Y 424
 
@@ -35,14 +39,18 @@
 #define NUM_BUTTONS (ROWS_PER_PAGE + 3)
 
 static void button_load(const generic_button *button);
+static void button_rename(const generic_button *button);
 static void button_back(const generic_button *button);
 static void button_page(const generic_button *button);
 
 static generic_button buttons[NUM_BUTTONS];
+static generic_button rename_buttons[ROWS_PER_PAGE];
 
 static struct {
     unsigned int focus_button_id;
+    unsigned int rename_focus;
     int page;
+    int renaming;     /**< Index of the realm that gets a new name */
     imperium_realm_summary realms[IMPERIUM_MAX_LISTED_REALMS];
     int num_realms;
 } data;
@@ -57,6 +65,11 @@ static void init_buttons(void)
         b->height = ROW_HEIGHT - 2;
         b->left_click_handler = button_load;
         b->parameter1 = i;
+        generic_button *rename = &rename_buttons[i];
+        *rename = *b;
+        rename->x = COLUMN_RENAME;
+        rename->width = RENAME_WIDTH;
+        rename->left_click_handler = button_rename;
     }
     generic_button *back = &buttons[BUTTON_BACK - 1];
     back->x = 220;
@@ -95,6 +108,12 @@ static void draw_row(const imperium_realm_summary *realm, int row)
     text_draw_ellipsized(name, COLUMN_NAME, y, NAME_WIDTH, font, 0);
     text_draw(translation_for(realm->shared ? TR_IMPERIUM_LOAD_SHARED : TR_IMPERIUM_LOAD_LOCAL),
         COLUMN_WHERE, y, font, 0);
+
+    const generic_button *rename = &rename_buttons[row];
+    button_border_draw(rename->x, rename->y, rename->width, rename->height,
+        data.rename_focus == (unsigned int) row + 1);
+    text_draw_centered(translation_for(TR_IMPERIUM_LOAD_RENAME), rename->x, rename->y + 4, rename->width,
+        realm->reachable ? FONT_NORMAL_WHITE : FONT_NORMAL_PLAIN, realm->reachable ? 0 : COLOR_FONT_LIGHT_GRAY);
 
     const generic_button *b = &buttons[row];
     button_border_draw(b->x, b->y, b->width, b->height, data.focus_button_id == (unsigned int) row + 1);
@@ -164,6 +183,10 @@ static void handle_input(const mouse *m, const hotkeys *h)
     }
     data.focus_button_id = 0;
     const mouse *m_dialog = mouse_in_dialog(m);
+    data.rename_focus = 0;
+    if (rows > 0 && generic_buttons_handle_mouse(m_dialog, 0, 0, rename_buttons, rows, &data.rename_focus)) {
+        return;
+    }
     unsigned int row_focus = 0;
     if (rows > 0 && generic_buttons_handle_mouse(m_dialog, 0, 0, buttons, rows, &row_focus)) {
         data.focus_button_id = row_focus;
@@ -199,6 +222,37 @@ static void button_load(const generic_button *button)
     window_imperium_menu_play_last();
 }
 
+static void name_entered(const uint8_t *name)
+{
+    if (data.renaming < 0 || data.renaming >= data.num_realms || !string_length(name)) {
+        return;
+    }
+    char name_utf8[IMPERIUM_NAME_MAX];
+    encoding_to_utf8(name, name_utf8, IMPERIUM_NAME_MAX, 0);
+    int ok = imperium_realm_rename(data.realms[data.renaming].id, name_utf8);
+    data.renaming = -1;
+    data.num_realms = imperium_realm_list(data.realms, IMPERIUM_MAX_LISTED_REALMS);
+    if (!ok) {
+        window_plain_message_dialog_show(TR_IMPERIUM_LOAD_TITLE, TR_IMPERIUM_RENAME_FAILED, 1);
+    }
+}
+
+static void button_rename(const generic_button *button)
+{
+    int index = data.page * ROWS_PER_PAGE + button->parameter1;
+    if (index >= data.num_realms) {
+        return;
+    }
+    if (!data.realms[index].reachable) {
+        window_plain_message_dialog_show(TR_IMPERIUM_LOAD_TITLE, TR_IMPERIUM_LOAD_UNREACHABLE_TEXT, 1);
+        return;
+    }
+    data.renaming = index;
+    static uint8_t current[IMPERIUM_NAME_MAX];
+    encoding_from_utf8(data.realms[index].name, current, IMPERIUM_NAME_MAX);
+    window_text_input_show(translation_for(TR_IMPERIUM_RENAME_TITLE), 0, current, REALM_NAME_LENGTH, name_entered);
+}
+
 static void button_back(const generic_button *button)
 {
     window_imperium_menu_show();
@@ -215,6 +269,8 @@ void window_imperium_realm_list_show(void)
     init_buttons();
     data.page = 0;
     data.focus_button_id = 0;
+    data.rename_focus = 0;
+    data.renaming = -1;
     data.num_realms = imperium_realm_list(data.realms, IMPERIUM_MAX_LISTED_REALMS);
     window_type window = {
         WINDOW_IMPERIUM_REALM_LIST,

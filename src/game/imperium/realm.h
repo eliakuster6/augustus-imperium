@@ -163,6 +163,12 @@ int imperium_realm_start_new(const char *name_utf8);
 int imperium_realm_list(imperium_realm_summary *list, int max_realms);
 
 /**
+ * Gives a realm of this computer or a shared realm a new name.
+ * @return 1 on success, 0 if the realm cannot be read or written (e.g. its shared folder is not reachable)
+ */
+int imperium_realm_rename(int realm_id, const char *name_utf8);
+
+/**
  * Makes a realm the one played last, so that continuing goes on with it.
  */
 void imperium_realm_select(int realm_id);

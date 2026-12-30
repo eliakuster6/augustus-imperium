@@ -436,8 +436,24 @@ static void apply_percent(imperium_city *city, int percent)
     }
 }
 
+/**
+ * Year 0, month 0 means "no date yet": every city starts before Christ (IMPERIUM_START_YEAR), so a realm
+ * date of 0 would move every city some 300 years forward when it is loaded.
+ */
+static int has_date(int year, int month)
+{
+    return year != 0 || month != 0;
+}
+
+/** Whether a date is newer than another one, or the other one is no date yet. No date is never newer. */
 static int is_newer_date(int year, int month, int than_year, int than_month)
 {
+    if (!has_date(year, month)) {
+        return 0;
+    }
+    if (!has_date(than_year, than_month)) {
+        return 1;
+    }
     return year * 12 + month > than_year * 12 + than_month;
 }
 
@@ -1196,7 +1212,9 @@ void imperium_realm_on_game_loaded(void)
         consume_inbox(entry, city_id);
     }
     // the other cities lived on while this one was not played: catch up with the realm's date
-    game_time_set_date_forward(data.realm.year, data.realm.month);
+    if (has_date(data.realm.year, data.realm.month)) {
+        game_time_set_date_forward(data.realm.year, data.realm.month);
+    }
     if (!data.realm.shared && city && data.realm.current_city != city_id) {
         data.realm.current_city = city_id;
         save_realm();
@@ -1657,6 +1675,41 @@ int imperium_realm_list(imperium_realm_summary *list, int max_realms)
     data.realm = backup;
     data.loaded_realm_id = backup_loaded;
     return count;
+}
+
+int imperium_realm_rename(int realm_id, const char *name_utf8)
+{
+    if (!name_utf8 || !*name_utf8 || realm_id <= 0) {
+        return 0;
+    }
+    // renaming goes through the realm in memory, like listing
+    static imperium_realm backup;
+    backup = data.realm;
+    int backup_loaded = data.loaded_realm_id;
+    int result = 0;
+    const shared_entry *entry = find_shared(realm_id);
+    memset(&data.realm, 0, sizeof(data.realm));
+    data.loaded_realm_id = 0;
+    if (entry) {
+        // the name of a shared realm lives in its realm.xml, which only renaming writes after sharing
+        if (load_shared_realm(entry)) {
+            snprintf(data.realm.name, IMPERIUM_NAME_MAX, "%s", name_utf8);
+            result = write_shared_realm_file(entry);
+        }
+    } else if (parse_file(realm_path(realm_id, REALM_FILE), REALM_ELEMENTS, 3) && data.realm.num_cities) {
+        data.realm.id = realm_id;
+        snprintf(data.realm.name, IMPERIUM_NAME_MAX, "%s", name_utf8);
+        result = save_realm();
+    }
+    data.realm = backup;
+    data.loaded_realm_id = backup_loaded;
+    if (result && backup.id == realm_id) {
+        snprintf(data.realm.name, IMPERIUM_NAME_MAX, "%s", name_utf8);
+    }
+    if (!result) {
+        log_error("Imperium: unable to rename the realm", name_utf8, realm_id);
+    }
+    return result;
 }
 
 void imperium_realm_select(int realm_id)
