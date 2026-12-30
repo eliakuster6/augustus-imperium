@@ -10,6 +10,7 @@
 #include "core/log.h"
 #include "core/xml_exporter.h"
 #include "core/xml_parser.h"
+#include "figure/figure.h"
 #include "figure/formation.h"
 #include "game/file.h"
 #include "game/file_io.h"
@@ -1547,6 +1548,23 @@ static void receive_entry(const char *path, const char *text)
             has_rest = 1;
         }
     }
+    int soldiers = imperium_shared_entry_int(text, "soldiers", 0);
+    if (soldiers > 0) {
+        // the soldiers walk to legions with room; the others wait until there is room
+        int arrived = campaign_provinces_send_recruits(soldiers);
+        if (arrived > 0) {
+            char part[96];
+            char name[64];
+            encoding_to_utf8(translation_for(TR_IMPERIUM_NOTICE_SOLDIERS), name, sizeof(name), 0);
+            snprintf(part, sizeof(part), "%s%d %s", summary[0] ? ", " : "", arrived, name);
+            append_utf8(summary, sizeof(summary), part);
+        }
+        if (soldiers > arrived && rest_length < INBOX_REST_MAX - 32) {
+            rest_length += snprintf(rest + rest_length, INBOX_REST_MAX - rest_length, "soldiers=%d\n",
+                soldiers - arrived);
+            has_rest = 1;
+        }
+    }
     imperium_shared_inbox_remove(path);
     if (has_rest && entry) {
         char from[IMPERIUM_PLAYER_NAME_MAX] = { 0 };
@@ -1595,6 +1613,57 @@ static void clean_line(char *text)
     }
 }
 
+static int can_send_soldiers_of(const formation *m)
+{
+    return m->in_use && m->is_legion && !m->in_distant_battle;
+}
+
+int imperium_realm_available_soldiers(void)
+{
+    int soldiers = 0;
+    for (int i = 1; i < formation_count(); i++) {
+        const formation *m = formation_get(i);
+        if (can_send_soldiers_of(m)) {
+            soldiers += formation_legion_count_alive_soldiers(m->id);
+        }
+    }
+    return soldiers;
+}
+
+/** The soldiers leave their legions, taken from the fullest legion first; the forts recruit new ones. */
+static void remove_soldiers(int soldiers)
+{
+    while (soldiers > 0) {
+        formation *fullest = 0;
+        int most = 0;
+        for (int i = 1; i < formation_count(); i++) {
+            formation *m = formation_get(i);
+            int alive = can_send_soldiers_of(m) ? formation_legion_count_alive_soldiers(m->id) : 0;
+            if (alive > most) {
+                most = alive;
+                fullest = m;
+            }
+        }
+        if (!fullest) {
+            break;
+        }
+        int removed = 0;
+        for (int i = 0; i < MAX_FORMATION_FIGURES && !removed; i++) {
+            figure *f = fullest->figures[i] > 0 ? figure_get(fullest->figures[i]) : 0;
+            if (f && !figure_is_dead(f)) {
+                // the next soldier comes from the legion that is fullest then
+                f->state = FIGURE_STATE_DEAD;
+                soldiers--;
+                removed = 1;
+            }
+        }
+        formation_calculate_figures();
+        if (!removed) {
+            break;
+        }
+    }
+}
+
 int imperium_realm_send_shipment(int city_id, const imperium_shipment *shipment)
 {
     if (!imperium_realm_get_current() || !data.realm.shared || !shipment) {
@@ -1606,7 +1675,8 @@ int imperium_realm_send_shipment(int city_id, const imperium_shipment *shipment)
     if (!entry || !from_city || city_id == current || !find_city(city_id) || !holds_lock(entry->id, current)) {
         return 0;
     }
-    if (shipment->money < 0 || shipment->money > city_finance_treasury()) {
+    if (shipment->money < 0 || shipment->money > city_finance_treasury() ||
+        shipment->soldiers < 0 || shipment->soldiers > imperium_realm_available_soldiers()) {
         return 0;
     }
     for (int i = 0; i < IMPERIUM_SHIPMENT_GOODS; i++) {
@@ -1630,6 +1700,10 @@ int imperium_realm_send_shipment(int city_id, const imperium_shipment *shipment)
     int length = snprintf(text, sizeof(text), "type=delivery\nfrom=%s\nfrom_city=%s\nmoney=%d\n",
         player, city_name, shipment->money);
     int has_content = shipment->money > 0;
+    if (shipment->soldiers > 0) {
+        length += snprintf(text + length, sizeof(text) - length, "soldiers=%d\n", shipment->soldiers);
+        has_content = 1;
+    }
     for (int i = 0; i < IMPERIUM_SHIPMENT_GOODS; i++) {
         if (shipment->loads[i] > 0 && length < (int) sizeof(text) - 64) {
             length += snprintf(text + length, sizeof(text) - length, "%s=%d\n",
@@ -1652,6 +1726,7 @@ int imperium_realm_send_shipment(int city_id, const imperium_shipment *shipment)
             building_warehouses_remove_resource(shipment->resource[i], shipment->loads[i]);
         }
     }
+    remove_soldiers(shipment->soldiers);
     imperium_realm_save_current_city();
     return 1;
 }
