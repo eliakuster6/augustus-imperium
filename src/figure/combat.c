@@ -3,6 +3,7 @@
 #include "building/monument.h"
 #include "core/calc.h"
 #include "core/config.h"
+#include "figure/combat_class.h"
 #include "figure/formation.h"
 #include "figure/formation_legion.h"
 #include "figure/movement.h"
@@ -102,6 +103,12 @@ static void hit_opponent(figure *f)
     // Imperium: worn equipment weakens legion attacks, the general can strengthen them
     figure_attack = formation_legion_equipment_adjust_attack(m, figure_attack);
     figure_attack += formation_legion_general_attack_bonus(m, opponent);
+    // Imperium: strengths and weaknesses of the unit classes and the attacker's formation
+    combat_class attacker_class = combat_class_for(f->type, 0);
+    combat_class defender_class = combat_class_for(opponent->type, 0);
+    figure_attack += combat_class_melee_modifier(attacker_class, defender_class);
+    figure_attack += combat_class_formation_attack_modifier(m->is_legion, m->layout, m->is_halted,
+        defender_class, formation_has_low_morale(opponent_formation));
 
     // defense modifiers
     if (opponent_formation->is_halted &&
@@ -132,6 +139,10 @@ static void hit_opponent(figure *f)
     // Imperium: worn equipment weakens legion defense, a defending general strengthens it
     opponent_defense -= formation_legion_equipment_defense_penalty(opponent_formation);
     opponent_defense += formation_legion_general_defense_bonus(opponent_formation);
+    // Imperium: the defender's formation holds or breaks against the attacker's class
+    opponent_defense += combat_class_formation_defense_modifier(opponent_formation->is_legion,
+        opponent_formation->layout, opponent_formation->is_halted, attacker_class,
+        !attack_is_same_direction(opponent->attack_direction, opponent_formation->direction));
 
     // Imperium: every hit wears down equipment and trains the generals of the legions involved
     formation_legion_record_combat_hit(m);
