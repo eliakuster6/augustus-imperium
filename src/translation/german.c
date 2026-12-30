@@ -2733,6 +2733,10 @@ static translation_string all_strings[] = {
     {TR_IMPERIUM_LOAD_RENAME, "Umbenennen"},
     {TR_IMPERIUM_RENAME_TITLE, "Neuer Name des Reiches"},
     {TR_IMPERIUM_RENAME_FAILED, "Das Reich konnte nicht umbenannt werden. Lässt sich sein Ordner beschreiben? Bei einem gemeinsamen Reich muss der Cloud-Ordner erreichbar sein."},
+    {TR_IMPERIUM_LOAD_DELETE, "Löschen"},
+    {TR_IMPERIUM_DELETE_LOCAL_CONFIRM, "Das Reich und alle seine Städte werden endgültig gelöscht."},
+    {TR_IMPERIUM_DELETE_SHARED_CONFIRM, "Das Reich verschwindet aus dieser Liste. Der Cloud-Ordner und die Städte der anderen bleiben."},
+    {TR_IMPERIUM_DELETE_FAILED, "Das Reich konnte nicht vollständig gelöscht werden. Ist noch eine seiner Dateien geöffnet?"},
 };
 
 void translation_german(const translation_string **strings, int *num_strings)

@@ -1712,6 +1712,45 @@ int imperium_realm_rename(int realm_id, const char *name_utf8)
     return result;
 }
 
+int imperium_realm_delete(int realm_id)
+{
+    if (realm_id <= 0) {
+        return 0;
+    }
+    if (data.lock.realm_id == realm_id) {
+        drop_lock();
+    }
+    load_index();
+    int result;
+    shared_entry *entry = find_shared(realm_id);
+    if (entry) {
+        // the shared folder belongs to every player of the realm: only this computer forgets the realm
+        int index = (int) (entry - data.shared.realms);
+        memmove(entry, entry + 1, (data.shared.num_realms - index - 1) * sizeof(shared_entry));
+        data.shared.num_realms--;
+        save_shared_index();
+        result = 1;
+    } else {
+        char path[FILE_NAME_MAX];
+        snprintf(path, FILE_NAME_MAX, "%simperium/realm%d", savegame_dir(), realm_id);
+        result = platform_file_manager_remove_directory(path);
+    }
+    if (data.realm.id == realm_id || data.loaded_realm_id == realm_id) {
+        memset(&data.realm, 0, sizeof(data.realm));
+        data.loaded_realm_id = 0;
+    }
+    if (data.index.last_realm == realm_id) {
+        data.index.last_realm = 0;
+        save_index();
+    }
+    if (result) {
+        log_info("Imperium: deleted the realm", 0, realm_id);
+    } else {
+        log_error("Imperium: unable to delete the realm", 0, realm_id);
+    }
+    return result;
+}
+
 void imperium_realm_select(int realm_id)
 {
     load_index();
