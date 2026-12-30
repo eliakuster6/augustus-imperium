@@ -10,6 +10,7 @@
 #include "core/lang.h"
 #include "core/string.h"
 #include "empire/city.h"
+#include "game/imperium/terrain_type.h"
 #include "game/resource.h"
 #include "graphics/button.h"
 #include "graphics/generic_button.h"
@@ -234,7 +235,16 @@ static void draw_resource_info(const grid_box_item *item)
     if (item->is_focused) {
         button_border_draw(item->x + 40, item->y - 2, item->width - 80, item->height, 1);
     }
-    text_draw(resource_get_data(resource)->text, item->x + 48, item->y + 15, FONT_NORMAL_WHITE, COLOR_MASK_NONE);
+    // Imperium: production bonus or malus of the terrain, below the name of the resource
+    int terrain_bonus = imperium_terrain_current_production_bonus(resource);
+    int name_y = terrain_bonus ? item->y + 9 : item->y + 15;
+    text_draw(resource_get_data(resource)->text, item->x + 48, name_y, FONT_NORMAL_WHITE, COLOR_MASK_NONE);
+    if (terrain_bonus) {
+        int width = text_draw(translation_for(TR_IMPERIUM_REALM_TERRAIN), item->x + 48, item->y + 24,
+            FONT_SMALL_PLAIN, COLOR_FONT_LIGHT_GRAY);
+        text_draw_number(terrain_bonus, terrain_bonus > 0 ? '+' : '@', " %", item->x + 52 + width, item->y + 24,
+            FONT_SMALL_PLAIN, terrain_bonus > 0 ? COLOR_FONT_GREEN : COLOR_FONT_RED);
+    }
     if (resource_is_storable(resource)) {
         int amount = city_resource_count_warehouses_amount(resource);
         if (resource_is_food(resource)) {

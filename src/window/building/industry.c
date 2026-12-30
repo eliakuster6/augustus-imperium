@@ -11,6 +11,7 @@
 #include "core/file.h"
 #include "core/string.h"
 #include "figure/figure.h"
+#include "game/imperium/terrain_type.h"
 #include "game/resource.h"
 #include "graphics/button.h"
 #include "graphics/generic_button.h"
@@ -39,6 +40,43 @@ static struct {
     unsigned int focus_button_id;
 } data;
 
+/**
+ * Imperium: production bonus or malus of the city's terrain for the resource, e.g. "Terrain River: +25 %".
+ * Draws nothing outside generated maps or when the terrain does not change this resource.
+ * Returns the width of the drawn text.
+ */
+static int draw_terrain_bonus(resource_type resource, int x, int y, int with_name)
+{
+    int terrain = imperium_terrain_get_current();
+    int bonus = imperium_terrain_current_production_bonus(resource);
+    if (terrain < 0 || !bonus) {
+        return 0;
+    }
+    int width = text_draw(translation_for(TR_IMPERIUM_REALM_TERRAIN), x, y, FONT_NORMAL_BLACK, 0);
+    if (with_name) {
+        width += text_draw(string_from_ascii(" "), x + width, y, FONT_NORMAL_BLACK, 0);
+        width += text_draw(translation_for(imperium_terrain_name(terrain)), x + width, y, FONT_NORMAL_BLACK, 0);
+        width += text_draw(string_from_ascii(":"), x + width, y, FONT_NORMAL_BLACK, 0);
+    }
+    width += 6;
+    width += text_draw_number(bonus, bonus > 0 ? '+' : '@', " %", x + width, y, FONT_NORMAL_PLAIN,
+        bonus > 0 ? COLOR_FONT_DARK_GREEN : COLOR_FONT_RED);
+    return width;
+}
+
+static void draw_efficiency(building_info_context *c, const building *b, resource_type resource, int y)
+{
+    int efficiency = building_get_efficiency(b);
+    if (efficiency < 0) {
+        efficiency = 0;
+    }
+    int width = lang_text_draw(CUSTOM_TRANSLATION, TR_BUILDING_WINDOW_INDUSTRY_EFFICIENCY,
+        c->x_offset + 32, c->y_offset + y, FONT_NORMAL_BLACK);
+    width += text_draw_percentage(efficiency, c->x_offset + 32 + width, c->y_offset + y,
+        efficiency >= 50 ? FONT_NORMAL_BLACK : FONT_NORMAL_RED);
+    draw_terrain_bonus(resource, c->x_offset + 32 + width + 32, c->y_offset + y, 1);
+}
+
 static void draw_farm(building_info_context *c, int help_id, const char *sound_file, int group_id, int resource)
 {
     c->advisor_button = ADVISOR_TRADE;
@@ -58,14 +96,7 @@ static void draw_farm(building_info_context *c, int help_id, const char *sound_f
     lang_text_draw(group_id, 3, c->x_offset + 32 + width, c->y_offset + 44, FONT_NORMAL_BLACK);
 
     int efficiency = building_get_efficiency(b);
-    if (efficiency < 0) {
-        efficiency = 0;
-    }
-
-    width = lang_text_draw(CUSTOM_TRANSLATION, TR_BUILDING_WINDOW_INDUSTRY_EFFICIENCY,
-        c->x_offset + 32, c->y_offset + 70, FONT_NORMAL_BLACK);
-    text_draw_percentage(efficiency, c->x_offset + 32 + width, c->y_offset + 70,
-        efficiency >= 50 ? FONT_NORMAL_BLACK : FONT_NORMAL_RED);
+    draw_efficiency(c, b, resource, 70);
 
     if (!c->has_road_access) {
         window_building_draw_description_at(c, 96, 69, 25);
@@ -146,14 +177,7 @@ static void draw_raw_material(
     lang_text_draw(group_id, text_offset + 3, c->x_offset + 32 + width, c->y_offset + 44, FONT_NORMAL_BLACK);
 
     int efficiency = building_get_efficiency(b);
-    if (efficiency < 0) {
-        efficiency = 0;
-    }
-
-    width = lang_text_draw(CUSTOM_TRANSLATION, TR_BUILDING_WINDOW_INDUSTRY_EFFICIENCY,
-        c->x_offset + 32, c->y_offset + 70, FONT_NORMAL_BLACK);
-    text_draw_percentage(efficiency, c->x_offset + 32 + width, c->y_offset + 70,
-        efficiency >= 50 ? FONT_NORMAL_BLACK : FONT_NORMAL_RED);
+    draw_efficiency(c, b, resource, 70);
 
     if (!c->has_road_access) {
         window_building_draw_description_at(c, 96, 69, 25);
@@ -544,6 +568,7 @@ void window_building_draw_wharf(building_info_context *c)
         c->x_offset + 32 + width, c->y_offset + 110, FONT_NORMAL_BLACK, 0);
     image_draw(resource_get_data(RESOURCE_FISH)->image.icon, c->x_offset + 32 + width, c->y_offset + 110,
         COLOR_MASK_NONE, SCALE_NONE);
+    draw_terrain_bonus(RESOURCE_FISH, c->x_offset + 32 + width + 40, c->y_offset + 110, 0);
 
     inner_panel_draw(c->x_offset + 16, c->y_offset + 136, c->width_blocks - 2, 4);
     window_building_draw_employment(c, 140);
