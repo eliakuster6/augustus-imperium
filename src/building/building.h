@@ -215,6 +215,8 @@ typedef struct building {
     unsigned char fumigation_direction;
     unsigned char has_latrines_access;
     uint8_t cooldown_advanced_sentiment;
+    uint8_t workforce_percentage; // Imperium: chosen workforce in percent of the normal laborers, 0 = 100 %
+    unsigned int second_worker_figure_id; // Imperium: second cart pusher of granaries and warehouses
     short resources[RESOURCE_MAX];
     unsigned char accepted_goods[RESOURCE_MAX];
 } building;
@@ -315,6 +317,27 @@ int building_mothball_set(building *b, int value);
 int building_get_tourism(const building *b);
 
 int building_get_laborers(building_type type);
+
+/**
+ * Imperium: whether the player can choose how many people work in buildings of this type.
+ */
+int building_workforce_is_adjustable(building_type type);
+
+/**
+ * Imperium: chosen workforce of the building in percent of the normal laborers (50, 100, 150 or 200).
+ */
+int building_get_workforce_percentage(const building *b);
+
+/**
+ * Imperium: switches the workforce of the building to the next step (50 -> 100 -> 150 -> 200 -> 50 %,
+ * granaries and warehouses start at 100 %).
+ */
+void building_cycle_workforce_percentage(building *b);
+
+/**
+ * Laborers the building needs, including the workforce chosen by the player.
+ */
+int building_get_required_workers(const building *b);
 
 unsigned char building_stockpiling_toggle(building *b);
 

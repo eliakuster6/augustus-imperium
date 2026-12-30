@@ -1084,6 +1084,59 @@ int building_get_laborers(building_type type)
     return workers;
 }
 
+#define WORKFORCE_MIN 50
+#define WORKFORCE_MAX 200
+#define WORKFORCE_STEP 50
+
+int building_workforce_is_adjustable(building_type type)
+{
+    if (type == BUILDING_GRANARY || type == BUILDING_WAREHOUSE) {
+        return 1;
+    }
+    if (type == BUILDING_CITY_MINT || type == BUILDING_WHARF) {
+        return 0;
+    }
+    return building_is_farm(type) || building_is_raw_resource_producer(type) || building_is_workshop(type);
+}
+
+/** Storage buildings only accept goods with a full staff, so they cannot go below 100 %. */
+static int workforce_minimum(building_type type)
+{
+    return type == BUILDING_GRANARY || type == BUILDING_WAREHOUSE ? 100 : WORKFORCE_MIN;
+}
+
+int building_get_workforce_percentage(const building *b)
+{
+    if (!building_workforce_is_adjustable(b->type) ||
+        b->workforce_percentage < workforce_minimum(b->type) || b->workforce_percentage > WORKFORCE_MAX) {
+        return 100;
+    }
+    return b->workforce_percentage;
+}
+
+void building_cycle_workforce_percentage(building *b)
+{
+    if (!building_workforce_is_adjustable(b->type)) {
+        return;
+    }
+    int percentage = building_get_workforce_percentage(b) + WORKFORCE_STEP;
+    if (percentage > WORKFORCE_MAX) {
+        percentage = workforce_minimum(b->type);
+    }
+    b->workforce_percentage = (uint8_t) percentage;
+}
+
+int building_get_required_workers(const building *b)
+{
+    int workers = building_get_laborers(b->type);
+    int percentage = building_get_workforce_percentage(b);
+    if (workers <= 0 || percentage == 100) {
+        return workers;
+    }
+    workers = workers * percentage / 100;
+    return workers > 0 ? workers : 1;
+}
+
 void building_totals_add_corrupted_house(int unfixable)
 {
     extra.incorrect_houses++;

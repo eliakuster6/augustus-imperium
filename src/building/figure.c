@@ -122,6 +122,39 @@ static int has_figure_of_type(building *b, figure_type type)
     return has_figure_of_types(b, type, 0);
 }
 
+/**
+ * Imperium: granaries and warehouses with more than the normal workforce send out a second cart pusher.
+ * Returns 1 when the building should not spawn another cart pusher right now.
+ */
+static int has_all_warehousemen(building *b)
+{
+    int has_first = has_figure_of_type(b, FIGURE_WAREHOUSEMAN);
+    if (b->second_worker_figure_id) {
+        figure *f = figure_get(b->second_worker_figure_id);
+        if (!f->state || f->building_id != b->id || f->type != FIGURE_WAREHOUSEMAN) {
+            b->second_worker_figure_id = 0;
+        }
+    }
+    if (!has_first) {
+        return 0;
+    }
+    if (building_get_workforce_percentage(b) <= 100 ||
+        b->num_workers <= model_get_building(b->type)->laborers) {
+        return 1;
+    }
+    return b->second_worker_figure_id != 0;
+}
+
+/** Remembers a newly spawned cart pusher in the first free slot. */
+static void set_warehouseman(building *b, const figure *f)
+{
+    if (!b->figure_id) {
+        b->figure_id = f->id;
+    } else {
+        b->second_worker_figure_id = f->id;
+    }
+}
+
 static int default_spawn_delay(building *b)
 {
     int pct_workers = worker_percentage(b);
@@ -280,7 +313,7 @@ static void spawn_figure_warehouse(building *b)
     map_point road;
     if (map_has_road_access_warehouse(b->x, b->y, &road)) {
         spawn_labor_seeker(b, road.x, road.y, 100);
-        if (has_figure_of_type(b, FIGURE_WAREHOUSEMAN)) {
+        if (has_all_warehousemen(b)) {
             return;
         }
         int resource;
@@ -296,7 +329,7 @@ static void spawn_figure_warehouse(building *b)
             } else {
                 f->resource_id = resource;
             }
-            b->figure_id = f->id;
+            set_warehouseman(b, f);
             f->building_id = b->id;
         }
     }
@@ -309,7 +342,7 @@ static void spawn_figure_granary(building *b)
     map_point road;
     if (map_has_road_access_granary(b->x, b->y, &road)) {
         spawn_labor_seeker(b, road.x, road.y, 100);
-        if (has_figure_of_type(b, FIGURE_WAREHOUSEMAN)) {
+        if (has_all_warehousemen(b)) {
             return;
         }
         int task = building_granary_determine_worker_task(b);
@@ -319,7 +352,7 @@ static void spawn_figure_granary(building *b)
             f->action_state = FIGURE_ACTION_50_WAREHOUSEMAN_CREATED;
             //f->loads_sold_or_carrying = 1; //set loads at action, not spawn
             f->resource_id = task;
-            b->figure_id = f->id;
+            set_warehouseman(b, f);
             f->building_id = b->id;
         }
     }
