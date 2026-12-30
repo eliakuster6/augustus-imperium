@@ -2642,6 +2642,7 @@ static translation_string all_strings[] = {
     {TR_IMPERIUM_GENERAL_EFFECT_QUARTERMASTER, "Ausrüstung nutzt sich langsamer ab"},
     {TR_IMPERIUM_GENERAL_EFFECT_INSPIRING, "Höhere maximale Moral"},
     {TR_IMPERIUM_GENERAL_EFFECT_SIEGE_EXPERT, "Zerstört feindliche Katapulte schnell"},
+    {TR_IMPERIUM_REALM_TERRAIN_OF, "Vor- und Nachteile des Geländes von "},
 };
 
 void translation_german(const translation_string **strings, int *num_strings)
