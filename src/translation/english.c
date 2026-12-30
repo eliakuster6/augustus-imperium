@@ -2644,6 +2644,9 @@ static translation_string all_strings[] = {
     {TR_IMPERIUM_NOTICE_FROM, "From: "},
     {TR_IMPERIUM_SEND_SOLDIERS, "Soldiers:"},
     {TR_IMPERIUM_NOTICE_SOLDIERS, "soldiers"},
+    {TR_FIGURE_ENEMY_SHIELD_WALL, "Shield wall warrior"},
+    {TR_FIGURE_ENEMY_CATAPHRACT, "Cataphract"},
+    {TR_FIGURE_ENEMY_SLINGER, "Slinger"},
 };
 
 void translation_english(const translation_string **strings, int *num_strings)
