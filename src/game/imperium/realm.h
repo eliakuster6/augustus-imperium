@@ -169,6 +169,13 @@ int imperium_realm_list(imperium_realm_summary *list, int max_realms);
 int imperium_realm_rename(int realm_id, const char *name_utf8);
 
 /**
+ * Deletes a realm of this computer with all its cities. A shared realm is only removed from the list of this
+ * computer: its shared folder stays, because the other players still play it. It can be opened again.
+ * @return 1 on success
+ */
+int imperium_realm_delete(int realm_id);
+
+/**
  * Makes a realm the one played last, so that continuing goes on with it.
  */
 void imperium_realm_select(int realm_id);

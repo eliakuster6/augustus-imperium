@@ -16,19 +16,22 @@
 #include "translation/translation.h"
 #include "window/imperium_menu.h"
 #include "window/plain_message_dialog.h"
+#include "window/popup_dialog.h"
 #include "window/text_input.h"
 
 #define ROW_HEIGHT 20
 #define TABLE_Y 108
 #define COLUMN_NAME 60
-#define NAME_WIDTH 168
-#define COLUMN_WHERE 236
-#define COLUMN_CITIES 296
-#define COLUMN_DATE 350
-#define COLUMN_RENAME 428
-#define RENAME_WIDTH 84
-#define COLUMN_LOAD 518
-#define LOAD_WIDTH 64
+#define NAME_WIDTH 150
+#define COLUMN_WHERE 216
+#define COLUMN_CITIES 272
+#define COLUMN_DATE 320
+#define COLUMN_RENAME 394
+#define RENAME_WIDTH 80
+#define COLUMN_DELETE 478
+#define DELETE_WIDTH 58
+#define COLUMN_LOAD 540
+#define LOAD_WIDTH 48
 #define REALM_NAME_LENGTH 30
 #define ROWS_PER_PAGE 11
 #define BOTTOM_Y 424
@@ -40,17 +43,21 @@
 
 static void button_load(const generic_button *button);
 static void button_rename(const generic_button *button);
+static void button_delete(const generic_button *button);
 static void button_back(const generic_button *button);
 static void button_page(const generic_button *button);
 
 static generic_button buttons[NUM_BUTTONS];
 static generic_button rename_buttons[ROWS_PER_PAGE];
+static generic_button delete_buttons[ROWS_PER_PAGE];
 
 static struct {
     unsigned int focus_button_id;
     unsigned int rename_focus;
+    unsigned int delete_focus;
     int page;
     int renaming;     /**< Index of the realm that gets a new name */
+    int deleting;     /**< Index of the realm that is about to be deleted */
     imperium_realm_summary realms[IMPERIUM_MAX_LISTED_REALMS];
     int num_realms;
 } data;
@@ -70,6 +77,11 @@ static void init_buttons(void)
         rename->x = COLUMN_RENAME;
         rename->width = RENAME_WIDTH;
         rename->left_click_handler = button_rename;
+        generic_button *delete_button = &delete_buttons[i];
+        *delete_button = *b;
+        delete_button->x = COLUMN_DELETE;
+        delete_button->width = DELETE_WIDTH;
+        delete_button->left_click_handler = button_delete;
     }
     generic_button *back = &buttons[BUTTON_BACK - 1];
     back->x = 220;
@@ -115,10 +127,19 @@ static void draw_row(const imperium_realm_summary *realm, int row)
     text_draw_centered(translation_for(TR_IMPERIUM_LOAD_RENAME), rename->x, rename->y + 4, rename->width,
         realm->reachable ? FONT_NORMAL_WHITE : FONT_NORMAL_PLAIN, realm->reachable ? 0 : COLOR_FONT_LIGHT_GRAY);
 
+    // an unreachable shared realm can still leave the list
+    const generic_button *delete_button = &delete_buttons[row];
+    button_border_draw(delete_button->x, delete_button->y, delete_button->width, delete_button->height,
+        data.delete_focus == (unsigned int) row + 1);
+    text_draw_centered(translation_for(TR_IMPERIUM_LOAD_DELETE), delete_button->x, delete_button->y + 4,
+        delete_button->width, FONT_NORMAL_WHITE, 0);
+
     const generic_button *b = &buttons[row];
     button_border_draw(b->x, b->y, b->width, b->height, data.focus_button_id == (unsigned int) row + 1);
     if (!realm->reachable) {
-        text_draw_centered(translation_for(TR_IMPERIUM_LOAD_UNREACHABLE), b->x, b->y + 4, b->width,
+        text_draw(translation_for(TR_IMPERIUM_LOAD_UNREACHABLE), COLUMN_CITIES, y, FONT_NORMAL_PLAIN,
+            COLOR_FONT_LIGHT_GRAY);
+        text_draw_centered(translation_for(TR_IMPERIUM_LOAD_PLAY), b->x, b->y + 4, b->width,
             FONT_NORMAL_PLAIN, COLOR_FONT_LIGHT_GRAY);
         return;
     }
@@ -187,6 +208,10 @@ static void handle_input(const mouse *m, const hotkeys *h)
     if (rows > 0 && generic_buttons_handle_mouse(m_dialog, 0, 0, rename_buttons, rows, &data.rename_focus)) {
         return;
     }
+    data.delete_focus = 0;
+    if (rows > 0 && generic_buttons_handle_mouse(m_dialog, 0, 0, delete_buttons, rows, &data.delete_focus)) {
+        return;
+    }
     unsigned int row_focus = 0;
     if (rows > 0 && generic_buttons_handle_mouse(m_dialog, 0, 0, buttons, rows, &row_focus)) {
         data.focus_button_id = row_focus;
@@ -253,6 +278,34 @@ static void button_rename(const generic_button *button)
     window_text_input_show(translation_for(TR_IMPERIUM_RENAME_TITLE), 0, current, REALM_NAME_LENGTH, name_entered);
 }
 
+static void delete_confirmed(int accepted, int checked)
+{
+    (void) checked;
+    int index = data.deleting;
+    data.deleting = -1;
+    if (!accepted || index < 0 || index >= data.num_realms) {
+        return;
+    }
+    int ok = imperium_realm_delete(data.realms[index].id);
+    data.num_realms = imperium_realm_list(data.realms, IMPERIUM_MAX_LISTED_REALMS);
+    if (!ok) {
+        window_plain_message_dialog_show(TR_IMPERIUM_LOAD_TITLE, TR_IMPERIUM_DELETE_FAILED, 1);
+    }
+}
+
+static void button_delete(const generic_button *button)
+{
+    int index = data.page * ROWS_PER_PAGE + button->parameter1;
+    if (index >= data.num_realms) {
+        return;
+    }
+    data.deleting = index;
+    static uint8_t title[IMPERIUM_NAME_MAX];
+    encoding_from_utf8(data.realms[index].name, title, IMPERIUM_NAME_MAX);
+    window_popup_dialog_show_confirmation(title, translation_for(data.realms[index].shared ?
+        TR_IMPERIUM_DELETE_SHARED_CONFIRM : TR_IMPERIUM_DELETE_LOCAL_CONFIRM), 0, delete_confirmed);
+}
+
 static void button_back(const generic_button *button)
 {
     window_imperium_menu_show();
@@ -270,7 +323,9 @@ void window_imperium_realm_list_show(void)
     data.page = 0;
     data.focus_button_id = 0;
     data.rename_focus = 0;
+    data.delete_focus = 0;
     data.renaming = -1;
+    data.deleting = -1;
     data.num_realms = imperium_realm_list(data.realms, IMPERIUM_MAX_LISTED_REALMS);
     window_type window = {
         WINDOW_IMPERIUM_REALM_LIST,

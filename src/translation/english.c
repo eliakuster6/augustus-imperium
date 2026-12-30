@@ -2686,6 +2686,10 @@ static translation_string all_strings[] = {
     {TR_IMPERIUM_LOAD_RENAME, "Rename"},
     {TR_IMPERIUM_RENAME_TITLE, "New name of the realm"},
     {TR_IMPERIUM_RENAME_FAILED, "The realm could not be renamed. Can its folder be written to? A shared realm needs its cloud folder to be reachable."},
+    {TR_IMPERIUM_LOAD_DELETE, "Delete"},
+    {TR_IMPERIUM_DELETE_LOCAL_CONFIRM, "The realm and all of its cities will be deleted for good."},
+    {TR_IMPERIUM_DELETE_SHARED_CONFIRM, "The realm leaves this list. Its cloud folder and the cities of the other players stay."},
+    {TR_IMPERIUM_DELETE_FAILED, "The realm could not be deleted completely. Is one of its files still open?"},
 };
 
 void translation_english(const translation_string **strings, int *num_strings)
