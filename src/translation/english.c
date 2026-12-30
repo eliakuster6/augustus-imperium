@@ -2673,8 +2673,8 @@ static translation_string all_strings[] = {
     {TR_IMPERIUM_LOAD_NAME, "Realm"},
     {TR_IMPERIUM_LOAD_CITIES, "Cities"},
     {TR_IMPERIUM_LOAD_DATE, "Date"},
-    {TR_IMPERIUM_LOAD_WHERE, "Saved"},
-    {TR_IMPERIUM_LOAD_LOCAL, "This computer"},
+    {TR_IMPERIUM_LOAD_WHERE, "Where"},
+    {TR_IMPERIUM_LOAD_LOCAL, "Local"},
     {TR_IMPERIUM_LOAD_SHARED, "Shared"},
     {TR_IMPERIUM_LOAD_PLAY, "Load"},
     {TR_IMPERIUM_LOAD_UNREACHABLE, "Not reachable"},
@@ -2683,6 +2683,9 @@ static translation_string all_strings[] = {
     {TR_IMPERIUM_NEW_REALM_NAME, "Name of the new realm"},
     {TR_IMPERIUM_SHARED_SEVERAL, "This folder holds several realms. Please choose the folder of the realm itself."},
     {TR_IMPERIUM_SHARE_SELECT_FOLDER, "Choose where the realm is saved, e.g. in Google Drive"},
+    {TR_IMPERIUM_LOAD_RENAME, "Rename"},
+    {TR_IMPERIUM_RENAME_TITLE, "New name of the realm"},
+    {TR_IMPERIUM_RENAME_FAILED, "The realm could not be renamed. Can its folder be written to? A shared realm needs its cloud folder to be reachable."},
 };
 
 void translation_english(const translation_string **strings, int *num_strings)

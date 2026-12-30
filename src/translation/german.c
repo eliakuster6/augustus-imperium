@@ -2720,8 +2720,8 @@ static translation_string all_strings[] = {
     {TR_IMPERIUM_LOAD_NAME, "Reich"},
     {TR_IMPERIUM_LOAD_CITIES, "Städte"},
     {TR_IMPERIUM_LOAD_DATE, "Datum"},
-    {TR_IMPERIUM_LOAD_WHERE, "Gespeichert"},
-    {TR_IMPERIUM_LOAD_LOCAL, "Dieser Computer"},
+    {TR_IMPERIUM_LOAD_WHERE, "Ort"},
+    {TR_IMPERIUM_LOAD_LOCAL, "Lokal"},
     {TR_IMPERIUM_LOAD_SHARED, "Geteilt"},
     {TR_IMPERIUM_LOAD_PLAY, "Laden"},
     {TR_IMPERIUM_LOAD_UNREACHABLE, "Nicht erreichbar"},
@@ -2730,6 +2730,9 @@ static translation_string all_strings[] = {
     {TR_IMPERIUM_NEW_REALM_NAME, "Name des neuen Reiches"},
     {TR_IMPERIUM_SHARED_SEVERAL, "In diesem Ordner liegen mehrere Reiche. Bitte wählen Sie den Ordner des Reiches selbst."},
     {TR_IMPERIUM_SHARE_SELECT_FOLDER, "Wählen Sie, wo das Reich gespeichert wird, z. B. in Google Drive"},
+    {TR_IMPERIUM_LOAD_RENAME, "Umbenennen"},
+    {TR_IMPERIUM_RENAME_TITLE, "Neuer Name des Reiches"},
+    {TR_IMPERIUM_RENAME_FAILED, "Das Reich konnte nicht umbenannt werden. Lässt sich sein Ordner beschreiben? Bei einem gemeinsamen Reich muss der Cloud-Ordner erreichbar sein."},
 };
 
 void translation_german(const translation_string **strings, int *num_strings)
