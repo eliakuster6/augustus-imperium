@@ -2,7 +2,7 @@
 
 #include <math.h>
 
-uint32_t map_noise_hash(uint32_t seed, int x, int y)
+uint32_t mapgen_noise_hash(uint32_t seed, int x, int y)
 {
     uint32_t h = seed * 0x9E3779B1u ^ (uint32_t) x * 0x85EBCA77u ^ (uint32_t) y * 0xC2B2AE3Du;
     h ^= h >> 15;
@@ -15,7 +15,7 @@ uint32_t map_noise_hash(uint32_t seed, int x, int y)
 
 static float lattice(uint32_t seed, int x, int y)
 {
-    return (map_noise_hash(seed, x, y) & 0xffffff) / (float) 0x1000000;
+    return (mapgen_noise_hash(seed, x, y) & 0xffffff) / (float) 0x1000000;
 }
 
 static float smoothstep(float t)
@@ -23,7 +23,7 @@ static float smoothstep(float t)
     return t * t * (3.0f - 2.0f * t);
 }
 
-float map_noise_value(uint32_t seed, float x, float y)
+float mapgen_noise_value(uint32_t seed, float x, float y)
 {
     float fx0 = floorf(x);
     float fy0 = floorf(y);
@@ -40,14 +40,14 @@ float map_noise_value(uint32_t seed, float x, float y)
     return top + (bottom - top) * fy;
 }
 
-float map_noise_fractal(uint32_t seed, float x, float y, float scale)
+float mapgen_noise_fractal(uint32_t seed, float x, float y, float scale)
 {
     float sum = 0.0f;
     float total = 0.0f;
     float amplitude = 1.0f;
     float frequency = 1.0f / scale;
     for (int octave = 0; octave < 4; octave++) {
-        sum += amplitude * map_noise_value(seed + octave * 1013u, x * frequency, y * frequency);
+        sum += amplitude * mapgen_noise_value(seed + octave * 1013u, x * frequency, y * frequency);
         total += amplitude;
         amplitude *= 0.5f;
         frequency *= 2.0f;
@@ -55,12 +55,12 @@ float map_noise_fractal(uint32_t seed, float x, float y, float scale)
     return sum / total;
 }
 
-void map_random_init(map_random *r, uint32_t seed)
+void mapgen_random_init(mapgen_random *r, uint32_t seed)
 {
-    r->state = map_noise_hash(seed, 17, 29) | 1u;
+    r->state = mapgen_noise_hash(seed, 17, 29) | 1u;
 }
 
-uint32_t map_random_next(map_random *r)
+uint32_t mapgen_random_next(mapgen_random *r)
 {
     uint32_t x = r->state;
     x ^= x << 13;
@@ -70,17 +70,17 @@ uint32_t map_random_next(map_random *r)
     return x;
 }
 
-int map_random_below(map_random *r, int max)
+int mapgen_random_below(mapgen_random *r, int max)
 {
-    return max > 0 ? (int) (map_random_next(r) % (uint32_t) max) : 0;
+    return max > 0 ? (int) (mapgen_random_next(r) % (uint32_t) max) : 0;
 }
 
-float map_random_unit(map_random *r)
+float mapgen_random_unit(mapgen_random *r)
 {
-    return (map_random_next(r) & 0xffffff) / (float) 0x1000000;
+    return (mapgen_random_next(r) & 0xffffff) / (float) 0x1000000;
 }
 
-float map_random_range(map_random *r, float low, float high)
+float mapgen_random_range(mapgen_random *r, float low, float high)
 {
-    return low + (high - low) * map_random_unit(r);
+    return low + (high - low) * mapgen_random_unit(r);
 }

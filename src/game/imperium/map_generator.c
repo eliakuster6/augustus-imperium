@@ -42,7 +42,7 @@ static struct {
     uint32_t seed;
     int blueprint;
     int orientation;
-    map_random rng;
+    mapgen_random rng;
     int water_distance[MAX_TILES];
     int component[MAX_TILES];
     int component_size[MAX_TILES + 1];
@@ -54,12 +54,12 @@ static struct {
 
 static int random_below(int max)
 {
-    return map_random_below(&g.rng, max);
+    return mapgen_random_below(&g.rng, max);
 }
 
 static float random_unit(void)
 {
-    return map_random_unit(&g.rng);
+    return mapgen_random_unit(&g.rng);
 }
 
 // --- grid helpers ---
@@ -171,7 +171,7 @@ static void place_banks(void)
         if (d == 1 && random_unit() < g.spec->marsh) {
             *t = GEN_TILE_MARSH;
         } else if (d <= g.spec->bank_width &&
-            map_noise_fractal(salt, (float) (i % g.w), (float) (i / g.w), 4.0f) > 0.35f + 0.05f * d) {
+            mapgen_noise_fractal(salt, (float) (i % g.w), (float) (i / g.w), 4.0f) > 0.35f + 0.05f * d) {
             *t = GEN_TILE_MEADOW;
         }
     }
@@ -478,7 +478,7 @@ int map_generator_generate(imperium_terrain_type type, uint32_t seed, int varian
     }
     int num_variants = map_generator_num_variants(type);
     if (variant < 0) {
-        variant = (int) (map_noise_hash(seed, 3, 5) % (uint32_t) num_variants);
+        variant = (int) (mapgen_noise_hash(seed, 3, 5) % (uint32_t) num_variants);
     }
     variant %= num_variants;
     g.r = result;
@@ -490,7 +490,7 @@ int map_generator_generate(imperium_terrain_type type, uint32_t seed, int varian
     g.orientation = variant / map_blueprints_count(type);
     for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
         g.seed = seed + attempt * 2654435761u;
-        map_random_init(&g.rng, g.seed ^ (uint32_t) (width * 7919 + height));
+        mapgen_random_init(&g.rng, g.seed ^ (uint32_t) (width * 7919 + height));
         if (generate_attempt(attempt == MAX_ATTEMPTS - 1)) {
             return 1;
         }

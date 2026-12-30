@@ -26,7 +26,7 @@ static struct {
     uint8_t *tiles;
     uint32_t seed;
     uint32_t salt;
-    map_random rnd;
+    mapgen_random rnd;
     float u[MAX_TILES]; /**< Position of the tile in blueprint space (0 to 1), turned and with wavy edges */
     float v[MAX_TILES];
 } c;
@@ -41,12 +41,12 @@ typedef struct {
 
 static float R(float low, float high)
 {
-    return map_random_range(&c.rnd, low, high);
+    return mapgen_random_range(&c.rnd, low, high);
 }
 
 static int chance(float p)
 {
-    return map_random_unit(&c.rnd) < p;
+    return mapgen_random_unit(&c.rnd) < p;
 }
 
 static uint32_t next_salt(void)
@@ -58,7 +58,7 @@ static uint32_t next_salt(void)
 /** Noise of about -0.3 to 0.3 at a tile, with features of `scale` tiles. */
 static float noise_at(int i, uint32_t salt, float scale)
 {
-    return map_noise_fractal(salt, (float) (i % c.w), (float) (i / c.w), scale) - 0.5f;
+    return mapgen_noise_fractal(salt, (float) (i % c.w), (float) (i / c.w), scale) - 0.5f;
 }
 
 static int is_land(uint8_t t)
@@ -255,7 +255,7 @@ static void river(const float *points, int n, float min_width, float max_width)
     for (int i = 0; i < c.w * c.h; i++) {
         float along;
         float d = path_distance(&p, i, &along);
-        float width = min_width + (max_width - min_width) * map_noise_value(salt, along * 7.0f, 0.5f);
+        float width = min_width + (max_width - min_width) * mapgen_noise_value(salt, along * 7.0f, 0.5f);
         if (d < width * 0.5f) {
             put(i, GEN_TILE_WATER, ON_ANY);
         }
@@ -783,7 +783,7 @@ void map_blueprints_paint(imperium_terrain_type type, int blueprint, int orienta
     c.tiles = tiles;
     c.seed = seed;
     c.salt = 0;
-    map_random_init(&c.rnd, seed);
+    mapgen_random_init(&c.rnd, seed);
     setup(orientation & (MAP_BLUEPRINT_ORIENTATIONS - 1));
     BLUEPRINTS[type][blueprint % BLUEPRINTS_PER_TERRAIN]();
 }
