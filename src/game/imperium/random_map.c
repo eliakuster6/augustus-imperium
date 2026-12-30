@@ -1,6 +1,7 @@
 #include "random_map.h"
 
 #include "building/menu.h"
+#include "city/map.h"
 #include "city/resource.h"
 #include "core/dir.h"
 #include "core/lang.h"
@@ -11,6 +12,7 @@
 #include "game/file_editor.h"
 #include "game/imperium/map_generator.h"
 #include "map/grid.h"
+#include "map/point.h"
 #include "map/terrain.h"
 #include "map/tiles.h"
 #include "platform/file_manager.h"
@@ -75,6 +77,30 @@ static void apply_points(void)
     }
 }
 
+/**
+ * map_tiles_update_all() puts the entry and exit flags on the map as rock. The game places the flags again when the
+ * scenario starts, so flags saved with the map would block two more tiles next to each point and can wall it in.
+ */
+static void remove_flags_from_map(void)
+{
+    const map_tile *flags[2] = { city_map_entry_flag(), city_map_exit_flag() };
+    map_point positions[2];
+    for (int i = 0; i < 2; i++) {
+        positions[i].x = flags[i]->x;
+        positions[i].y = flags[i]->y;
+    }
+    map_tiles_remove_entry_exit_flags();
+    for (int i = 0; i < 2; i++) {
+        int x = positions[i].x;
+        int y = positions[i].y;
+        // placing a flag removes meadow from its tile
+        if (x >= 0 && y >= 0 && x < layout.width && y < layout.height &&
+            layout.tiles[y * layout.width + x] == GEN_TILE_MEADOW) {
+            map_terrain_add(map_grid_offset(x, y), TERRAIN_MEADOW);
+        }
+    }
+}
+
 static void apply_settings(imperium_terrain_type type, imperium_map_size size, int start_year,
     enemy_type_t enemy)
 {
@@ -100,6 +126,7 @@ static int write_scenario(imperium_terrain_type type, imperium_map_size size, ui
     apply_tiles();
     apply_points();
     map_tiles_update_all();
+    remove_flags_from_map();
     return game_file_editor_write_scenario(dir_append_location(RANDOM_MAP_FILE, PATH_LOCATION_SCENARIO));
 }
 
