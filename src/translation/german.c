@@ -2672,6 +2672,23 @@ static translation_string all_strings[] = {
     {TR_IMPERIUM_MARKET_MODE_EVEN, "Gleichmäßig"},
     {TR_IMPERIUM_MARKET_MODE_BY_LEVEL, "Nach Hausstufe"},
     {TR_IMPERIUM_MARKET_MODE_TOOLTIP, "Klicken Sie, um zu ändern, wie der Markt seine Waren auf die Häuser im Umkreis von 40 Feldern verteilt. Gleichmäßig: Reicht der Vorrat nicht, bekommt jedes Haus denselben Anteil dessen, was ihm fehlt. Nach Hausstufe: Die vornehmsten Häuser werden zuerst gefüllt, der Rest geht an die nächste Stufe."},
+    {TR_IMPERIUM_SEND_TITLE, "Lieferung schicken"},
+    {TR_IMPERIUM_SEND_TO_CITY, "An Stadt:"},
+    {TR_IMPERIUM_SEND_NO_CITY, "Keine andere Stadt"},
+    {TR_IMPERIUM_SEND_MONEY, "Denare:"},
+    {TR_IMPERIUM_SEND_GOODS, "Ware (Ladungen):"},
+    {TR_IMPERIUM_SEND_NOTHING, "Nichts"},
+    {TR_IMPERIUM_SEND_TO_PLAYER, "Nachricht an:"},
+    {TR_IMPERIUM_SEND_NO_PLAYER, "Noch kein anderer Spieler"},
+    {TR_IMPERIUM_SEND_MESSAGE, "Nachricht:"},
+    {TR_IMPERIUM_SEND_WRITE, "Klicken, um eine Nachricht zu schreiben"},
+    {TR_IMPERIUM_SEND_HINT, "Geld und Waren verlassen Ihre Stadt sofort. Die andere Stadt erhält sie zu Beginn des nächsten Monats, in dem jemand sie spielt. Waren, die dort keinen Platz im Lager finden, warten bis zum nächsten Monat. Nachrichten erreichen den Spieler, sobald er irgendeine Stadt des Reichs spielt."},
+    {TR_IMPERIUM_SEND_BUTTON, "Abschicken"},
+    {TR_IMPERIUM_SEND_DONE, "Abgeschickt."},
+    {TR_IMPERIUM_SEND_FAILED, "Das konnte nicht abgeschickt werden. Sind Geld und Waren noch vorhanden, und lässt sich der gemeinsame Ordner beschreiben?"},
+    {TR_IMPERIUM_NOTICE_DELIVERY, "Eine Lieferung ist eingetroffen"},
+    {TR_IMPERIUM_NOTICE_MESSAGE, "Nachricht"},
+    {TR_IMPERIUM_NOTICE_FROM, "Von: "},
 };
 
 void translation_german(const translation_string **strings, int *num_strings)

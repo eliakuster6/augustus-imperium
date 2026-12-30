@@ -353,7 +353,7 @@ int campaign_provinces_recruits_per_delivery(void)
     return recruits > MAX_RECRUITS_PER_DELIVERY ? MAX_RECRUITS_PER_DELIVERY : recruits;
 }
 
-static int deliver_goods(resource_type r, int loads)
+int campaign_provinces_deliver_goods(resource_type r, int loads)
 {
     int remaining = loads;
     if (resource_is_food(r)) {
@@ -436,7 +436,7 @@ static void deliver(void)
             continue;
         }
         data.pending_goods[r] -= loads * 100;
-        if (deliver_goods(r, loads) > 0) {
+        if (campaign_provinces_deliver_goods(r, loads) > 0) {
             delivered_anything = 1;
         }
     }
