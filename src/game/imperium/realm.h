@@ -66,6 +66,7 @@ typedef struct {
     int year;                     /**< Shared realm: date the city has reached */
     int month;
     char played_by[IMPERIUM_PLAYER_NAME_MAX]; /**< Shared realm: another player who plays the city right now */
+    char last_player[IMPERIUM_PLAYER_NAME_MAX]; /**< Shared realm: the player who saved the city last */
 } imperium_city;
 
 typedef struct {
@@ -97,6 +98,30 @@ typedef enum {
     IMPERIUM_OPEN_OTHER_VERSION,  /**< Opened, but the realm was shared with another version of the game */
     IMPERIUM_OPEN_NO_REALM
 } imperium_open_result;
+
+#define IMPERIUM_SHIPMENT_GOODS 3
+#define IMPERIUM_MESSAGE_MAX 200
+#define IMPERIUM_NOTICE_TEXT_MAX 512
+
+/** What one city of a shared realm sends to another. */
+typedef struct {
+    int money;
+    int resource[IMPERIUM_SHIPMENT_GOODS];
+    int loads[IMPERIUM_SHIPMENT_GOODS];
+    int soldiers;
+} imperium_shipment;
+
+typedef enum {
+    IMPERIUM_NOTICE_DELIVERY = 0, /**< A delivery of another player arrived */
+    IMPERIUM_NOTICE_MESSAGE       /**< Another player sent a message */
+} imperium_notice_type;
+
+typedef struct {
+    imperium_notice_type type;
+    char from[IMPERIUM_PLAYER_NAME_MAX];  /**< UTF-8 */
+    char from_city[IMPERIUM_NAME_MAX];    /**< UTF-8 */
+    char text[IMPERIUM_NOTICE_TEXT_MAX];  /**< UTF-8: the message, or what arrived */
+} imperium_notice;
 
 typedef enum {
     IMPERIUM_UPDATE_NONE = 0,
@@ -286,6 +311,31 @@ const char *imperium_realm_lost_to(void);
  * Called every frame: keeps the lock of the city alive and saves it when a month has passed.
  */
 imperium_update_result imperium_realm_update(void);
+
+/**
+ * Sends a delivery from the current city to another city of the shared realm. Money and goods leave the
+ * city at once, the other city gets them when it is played next. The current city is saved right away.
+ * @return 1 on success
+ */
+int imperium_realm_send_shipment(int city_id, const imperium_shipment *shipment);
+
+/**
+ * Sends a message to another player of the shared realm.
+ * @return 1 on success
+ */
+int imperium_realm_send_message(const char *player, const char *text_utf8);
+
+/**
+ * The other players of the shared realm: those who play or saved one of its cities.
+ * @return Number of names written
+ */
+int imperium_realm_other_players(char names[][IMPERIUM_PLAYER_NAME_MAX], int max_names);
+
+/**
+ * Takes the oldest notice (delivery or message) that arrived for the current city or player.
+ * @return 1 if there was one
+ */
+int imperium_realm_take_notice(imperium_notice *notice);
 
 /**
  * Called once a month: a city of a shared realm is saved, so the others can go on from there.

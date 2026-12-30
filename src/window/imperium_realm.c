@@ -20,6 +20,7 @@
 #include "window/advisors.h"
 #include "window/city.h"
 #include "window/imperium_regions.h"
+#include "window/imperium_send.h"
 #include "window/imperium_shared.h"
 #include "window/imperium_war.h"
 #include "window/plain_message_dialog.h"
@@ -190,20 +191,13 @@ static int can_switch(const imperium_realm *realm, int index)
         !realm->cities[index].played_by[0];
 }
 
-/** A shared realm names the player; a realm that is not shared yet offers to share it. */
+/** A shared realm can send deliveries and messages; a realm that is not shared yet offers to share it. */
 static void draw_sharing(const imperium_realm *realm)
 {
     const generic_button *share = &buttons[BUTTON_SHARE - 1];
-    if (realm->shared) {
-        int width = text_draw(translation_for(TR_IMPERIUM_SHARED_PLAYER), 280, 343, FONT_NORMAL_BLACK, 0);
-        uint8_t name[IMPERIUM_PLAYER_NAME_MAX * 2];
-        encoding_from_utf8(imperium_realm_player_name(), name, sizeof(name));
-        text_draw_ellipsized(name, 280 + width, 343, 164 - width, FONT_NORMAL_BLACK, 0);
-        return;
-    }
     button_border_draw(share->x, share->y, share->width, share->height, data.share_focus == 1);
-    text_draw_centered(translation_for(TR_IMPERIUM_REALM_SHARE), share->x, share->y + 4, share->width,
-        FONT_NORMAL_BLACK, 0);
+    text_draw_centered(translation_for(realm->shared ? TR_IMPERIUM_SEND_TITLE : TR_IMPERIUM_REALM_SHARE),
+        share->x, share->y + 4, share->width, FONT_NORMAL_BLACK, 0);
 }
 
 /** Advantages and disadvantages of the terrain of the city under the mouse, or of the current city. */
@@ -333,7 +327,7 @@ static void handle_input(const mouse *m, const hotkeys *h)
         return;
     }
     data.share_focus = 0;
-    if (realm && !realm->shared &&
+    if (realm &&
         generic_buttons_handle_mouse(mouse_in_dialog(m), 0, 0, &buttons[BUTTON_SHARE - 1], 1, &data.share_focus)) {
         return;
     }
@@ -402,7 +396,11 @@ static void share_realm(void)
 static void button_share(const generic_button *button)
 {
     const imperium_realm *realm = imperium_realm_get_current();
-    if (!realm || realm->shared) {
+    if (!realm) {
+        return;
+    }
+    if (realm->shared) {
+        window_imperium_send_show();
         return;
     }
     window_imperium_shared_with_player_name(share_realm);

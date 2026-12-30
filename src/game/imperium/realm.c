@@ -1,5 +1,6 @@
 #include "realm.h"
 
+#include "building/warehouse.h"
 #include "city/finance.h"
 #include "city/population.h"
 #include "core/buffer.h"
@@ -35,6 +36,7 @@
 #define MAX_SHARED_REALMS 16
 #define SHARED_CHECK_SECONDS 5
 #define SHARED_CITY_ID_BASE 100
+#define INBOX_REST_MAX 1024
 
 static const uint8_t REALM_VARIABLE[] = "imperium_realm";
 static const uint8_t CITY_VARIABLE[] = "imperium_city";
@@ -62,8 +64,13 @@ static struct {
         int city_id;
         time_t last_check;
         int save_requested;
+        int inbox_requested;
         char lost_to[IMPERIUM_PLAYER_NAME_MAX];
     } lock;
+    struct {
+        imperium_notice items[8];
+        int count;
+    } notices;
     int expected_realm_id; /**< Realm id that a city loaded from a shared folder belongs to */
     int loading_city;      /**< Whether we are loading a city ourselves */
     char shared_version[64];
@@ -377,6 +384,7 @@ static int xml_start_city(void)
     city->soldiers = xml_parser_get_attribute_int("soldiers");
     city->year = xml_parser_get_attribute_int("year");
     city->month = xml_parser_get_attribute_int("month");
+    copy_attribute_text("player", city->last_player, IMPERIUM_PLAYER_NAME_MAX);
     data.parsing_city = city;
     return 1;
 }
@@ -489,7 +497,7 @@ static void apply_pending_crises(const shared_entry *entry)
             continue;
         }
         inbox_city = city;
-        imperium_shared_inbox_read(entry->folder, city->id, apply_pending_entry);
+        imperium_shared_inbox_read(entry->folder, imperium_shared_city_box(city->id), apply_pending_entry);
     }
     inbox_city = 0;
 }
@@ -551,6 +559,9 @@ static int write_city_file(const shared_entry *entry, const imperium_city *city)
     xml_exporter_add_attribute_int("soldiers", city->soldiers);
     xml_exporter_add_attribute_int("year", city->year);
     xml_exporter_add_attribute_int("month", city->month);
+    if (city->last_player[0]) {
+        xml_exporter_add_attribute_text("player", city->last_player);
+    }
     for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
         const char *xml_name = resource_get_data(r)->xml_attr_name;
         if (city->production[r] > 0 && xml_name) {
@@ -594,6 +605,7 @@ static imperium_shared_lock_result take_lock(const shared_entry *entry, int city
         data.lock.city_id = city_id;
         data.lock.last_check = time(0);
         data.lock.save_requested = 0;
+        data.lock.inbox_requested = 1;
     }
     return result;
 }
@@ -842,6 +854,9 @@ int imperium_realm_save_current_city(void)
     }
     city->year = game_time_year();
     city->month = game_time_month();
+    if (entry) {
+        snprintf(city->last_player, IMPERIUM_PLAYER_NAME_MAX, "%s", data.shared.player);
+    }
     data.realm.current_city = city_id;
     // the realm's date is the newest date any of its cities has reached
     if (is_newer_date(game_time_year(), game_time_month(), data.realm.year, data.realm.month)) {
@@ -1097,7 +1112,7 @@ static void consume_entry(const char *path, const char *text)
 /** Works through what other players sent to the city we just opened. */
 static void consume_inbox(const shared_entry *entry, int city_id)
 {
-    imperium_shared_inbox_read(entry->folder, city_id, consume_entry);
+    imperium_shared_inbox_read(entry->folder, imperium_shared_city_box(city_id), consume_entry);
 }
 
 imperium_switch_result imperium_realm_switch_to_city(int city_id)
@@ -1224,7 +1239,7 @@ void imperium_realm_change_province(int city_id, int percent)
         }
         char text[64];
         snprintf(text, sizeof(text), "type=crisis\npercent=%d\n", percent);
-        if (imperium_shared_inbox_put(entry->folder, city_id, data.shared.player, text)) {
+        if (imperium_shared_inbox_put(entry->folder, imperium_shared_city_box(city_id), data.shared.player, text)) {
             apply_percent(city, percent);
         }
         return;
@@ -1453,10 +1468,266 @@ const char *imperium_realm_lost_to(void)
     return data.lock.lost_to;
 }
 
+// --- deliveries and messages between players ---
+
+static void add_notice(imperium_notice_type type, const char *text)
+{
+    if (data.notices.count >= (int) (sizeof(data.notices.items) / sizeof(imperium_notice))) {
+        return;
+    }
+    imperium_notice *notice = &data.notices.items[data.notices.count++];
+    memset(notice, 0, sizeof(imperium_notice));
+    notice->type = type;
+    imperium_shared_entry_text(text, "from", notice->from, sizeof(notice->from));
+    imperium_shared_entry_text(text, "from_city", notice->from_city, sizeof(notice->from_city));
+    if (type == IMPERIUM_NOTICE_MESSAGE) {
+        imperium_shared_entry_text(text, "text", notice->text, sizeof(notice->text));
+    }
+}
+
+static void append_utf8(char *dst, size_t dst_size, const char *text)
+{
+    size_t length = strlen(dst);
+    if (length < dst_size) {
+        snprintf(dst + length, dst_size - length, "%s", text);
+    }
+}
+
+static const char *goods_key(resource_type r)
+{
+    static char key[48];
+    snprintf(key, sizeof(key), "goods.%s", resource_get_data(r)->xml_attr_name);
+    return key;
+}
+
+static void receive_entry(const char *path, const char *text)
+{
+    char type[16];
+    if (!imperium_shared_entry_text(text, "type", type, sizeof(type))) {
+        return;
+    }
+    if (strcmp(type, "crisis") == 0) {
+        imperium_shared_inbox_remove(path);
+        return;
+    }
+    if (strcmp(type, "delivery") != 0) {
+        return;
+    }
+    const shared_entry *entry = find_shared(data.lock.realm_id);
+    char summary[IMPERIUM_NOTICE_TEXT_MAX] = { 0 };
+    char rest[INBOX_REST_MAX];
+    int rest_length = 0;
+    int has_rest = 0;
+
+    int money = imperium_shared_entry_int(text, "money", 0);
+    if (money > 0) {
+        city_finance_treasury_add_miscellaneous(money);
+        snprintf(summary, sizeof(summary), "%d Dn", money);
+    }
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        if (!resource_get_data(r)->xml_attr_name) {
+            continue;
+        }
+        int loads = imperium_shared_entry_int(text, goods_key(r), 0);
+        if (loads <= 0) {
+            continue;
+        }
+        int delivered = campaign_provinces_deliver_goods(r, loads);
+        if (delivered > 0) {
+            char part[96];
+            char name[64];
+            encoding_to_utf8(resource_get_data(r)->text, name, sizeof(name), 0);
+            snprintf(part, sizeof(part), "%s%d %s", summary[0] ? ", " : "", delivered, name);
+            append_utf8(summary, sizeof(summary), part);
+        }
+        if (loads > delivered && rest_length < INBOX_REST_MAX - 64) {
+            // no room in the warehouses: the rest waits for next month
+            rest_length += snprintf(rest + rest_length, INBOX_REST_MAX - rest_length, "%s=%d\n",
+                goods_key(r), loads - delivered);
+            has_rest = 1;
+        }
+    }
+    imperium_shared_inbox_remove(path);
+    if (has_rest && entry) {
+        char from[IMPERIUM_PLAYER_NAME_MAX] = { 0 };
+        char from_city[IMPERIUM_NAME_MAX] = { 0 };
+        imperium_shared_entry_text(text, "from", from, sizeof(from));
+        imperium_shared_entry_text(text, "from_city", from_city, sizeof(from_city));
+        char waiting[INBOX_REST_MAX + 256];
+        snprintf(waiting, sizeof(waiting), "type=delivery\nfrom=%s\nfrom_city=%s\n%s", from, from_city, rest);
+        imperium_shared_inbox_put(entry->folder, imperium_shared_city_box(data.lock.city_id), data.shared.player,
+            waiting);
+    }
+    if (summary[0]) {
+        add_notice(IMPERIUM_NOTICE_DELIVERY, text);
+        snprintf(data.notices.items[data.notices.count - 1].text, IMPERIUM_NOTICE_TEXT_MAX, "%s", summary);
+    }
+}
+
+static void receive_message(const char *path, const char *text)
+{
+    char type[16];
+    if (imperium_shared_entry_text(text, "type", type, sizeof(type)) && strcmp(type, "message") == 0) {
+        add_notice(IMPERIUM_NOTICE_MESSAGE, text);
+    }
+    imperium_shared_inbox_remove(path);
+}
+
+/** Works through what other players sent to the city we play and to us. */
+static void receive_inbox(void)
+{
+    const shared_entry *entry = find_shared(data.lock.realm_id);
+    if (!entry || get_variable(REALM_VARIABLE) != data.lock.realm_id ||
+        get_variable(CITY_VARIABLE) != data.lock.city_id) {
+        return;
+    }
+    imperium_shared_inbox_read(entry->folder, imperium_shared_city_box(data.lock.city_id), receive_entry);
+    imperium_shared_inbox_read(entry->folder, imperium_shared_player_box(data.shared.player), receive_message);
+}
+
+/** Removes characters that would break the key=value lines of an inbox entry. */
+static void clean_line(char *text)
+{
+    for (char *c = text; *c; c++) {
+        if (*c == '\n' || *c == '\r') {
+            *c = ' ';
+        }
+    }
+}
+
+int imperium_realm_send_shipment(int city_id, const imperium_shipment *shipment)
+{
+    if (!imperium_realm_get_current() || !data.realm.shared || !shipment) {
+        return 0;
+    }
+    const shared_entry *entry = find_shared(data.realm.id);
+    int current = get_variable(CITY_VARIABLE);
+    const imperium_city *from_city = find_city(current);
+    if (!entry || !from_city || city_id == current || !find_city(city_id) || !holds_lock(entry->id, current)) {
+        return 0;
+    }
+    if (shipment->money < 0 || shipment->money > city_finance_treasury()) {
+        return 0;
+    }
+    for (int i = 0; i < IMPERIUM_SHIPMENT_GOODS; i++) {
+        int r = shipment->resource[i];
+        if (shipment->loads[i] <= 0) {
+            continue;
+        }
+        if (r < RESOURCE_MIN || r >= RESOURCE_MAX || !resource_get_data(r)->xml_attr_name ||
+            building_warehouses_count_available_resource(r, 0, 0) < shipment->loads[i]) {
+            return 0;
+        }
+    }
+
+    char text[INBOX_REST_MAX + 256];
+    char player[IMPERIUM_PLAYER_NAME_MAX];
+    char city_name[IMPERIUM_NAME_MAX];
+    snprintf(player, sizeof(player), "%s", data.shared.player);
+    snprintf(city_name, sizeof(city_name), "%s", from_city->name);
+    clean_line(player);
+    clean_line(city_name);
+    int length = snprintf(text, sizeof(text), "type=delivery\nfrom=%s\nfrom_city=%s\nmoney=%d\n",
+        player, city_name, shipment->money);
+    int has_content = shipment->money > 0;
+    for (int i = 0; i < IMPERIUM_SHIPMENT_GOODS; i++) {
+        if (shipment->loads[i] > 0 && length < (int) sizeof(text) - 64) {
+            length += snprintf(text + length, sizeof(text) - length, "%s=%d\n",
+                goods_key(shipment->resource[i]), shipment->loads[i]);
+            has_content = 1;
+        }
+    }
+    if (!has_content) {
+        return 0;
+    }
+    if (!imperium_shared_inbox_put(entry->folder, imperium_shared_city_box(city_id), data.shared.player, text)) {
+        return 0;
+    }
+    // the delivery is on its way: it leaves the city and the city is saved, so nothing arrives twice
+    if (shipment->money > 0) {
+        city_finance_process_sundry(shipment->money);
+    }
+    for (int i = 0; i < IMPERIUM_SHIPMENT_GOODS; i++) {
+        if (shipment->loads[i] > 0) {
+            building_warehouses_remove_resource(shipment->resource[i], shipment->loads[i]);
+        }
+    }
+    imperium_realm_save_current_city();
+    return 1;
+}
+
+int imperium_realm_send_message(const char *player, const char *text_utf8)
+{
+    if (!imperium_realm_get_current() || !data.realm.shared || !player || !*player || !text_utf8 || !*text_utf8) {
+        return 0;
+    }
+    const shared_entry *entry = find_shared(data.realm.id);
+    const imperium_city *from_city = find_city(get_variable(CITY_VARIABLE));
+    if (!entry) {
+        return 0;
+    }
+    char from[IMPERIUM_PLAYER_NAME_MAX];
+    char city_name[IMPERIUM_NAME_MAX] = { 0 };
+    char message[IMPERIUM_NOTICE_TEXT_MAX];
+    snprintf(from, sizeof(from), "%s", data.shared.player);
+    if (from_city) {
+        snprintf(city_name, sizeof(city_name), "%s", from_city->name);
+    }
+    snprintf(message, sizeof(message), "%s", text_utf8);
+    clean_line(from);
+    clean_line(city_name);
+    clean_line(message);
+    char text[IMPERIUM_NOTICE_TEXT_MAX + 256];
+    snprintf(text, sizeof(text), "type=message\nfrom=%s\nfrom_city=%s\ntext=%s\n", from, city_name, message);
+    return imperium_shared_inbox_put(entry->folder, imperium_shared_player_box(player), data.shared.player, text);
+}
+
+static int add_player_name(char names[][IMPERIUM_PLAYER_NAME_MAX], int count, int max_names, const char *name)
+{
+    if (!name[0] || count >= max_names || strcmp(name, data.shared.player) == 0) {
+        return count;
+    }
+    for (int i = 0; i < count; i++) {
+        if (strcmp(names[i], name) == 0) {
+            return count;
+        }
+    }
+    snprintf(names[count], IMPERIUM_PLAYER_NAME_MAX, "%s", name);
+    return count + 1;
+}
+
+int imperium_realm_other_players(char names[][IMPERIUM_PLAYER_NAME_MAX], int max_names)
+{
+    if (!imperium_realm_get_current() || !data.realm.shared) {
+        return 0;
+    }
+    int count = 0;
+    for (int i = 0; i < data.realm.num_cities; i++) {
+        count = add_player_name(names, count, max_names, data.realm.cities[i].played_by);
+        count = add_player_name(names, count, max_names, data.realm.cities[i].last_player);
+    }
+    return count;
+}
+
+int imperium_realm_take_notice(imperium_notice *notice)
+{
+    if (!data.notices.count) {
+        return 0;
+    }
+    *notice = data.notices.items[0];
+    data.notices.count--;
+    memmove(&data.notices.items[0], &data.notices.items[1], data.notices.count * sizeof(imperium_notice));
+    return 1;
+}
+
 imperium_update_result imperium_realm_update(void)
 {
     if (!data.lock.city_id) {
         return IMPERIUM_UPDATE_NONE;
+    }
+    if (data.lock.inbox_requested) {
+        data.lock.inbox_requested = 0;
+        receive_inbox();
     }
     if (data.lock.save_requested) {
         data.lock.save_requested = 0;
@@ -1499,6 +1770,7 @@ imperium_update_result imperium_realm_update(void)
 void imperium_realm_update_monthly(void)
 {
     if (data.lock.city_id) {
+        data.lock.inbox_requested = 1;
         data.lock.save_requested = 1;
     }
 }

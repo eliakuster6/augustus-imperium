@@ -240,6 +240,11 @@ void game_run(void)
     }
     if (imperium_realm_update() == IMPERIUM_UPDATE_CITY_LOST) {
         window_imperium_shared_city_lost_show();
+    } else if (window_is(WINDOW_CITY)) {
+        imperium_notice notice;
+        if (imperium_realm_take_notice(&notice)) {
+            window_imperium_shared_notice_show(&notice);
+        }
     }
 }
 

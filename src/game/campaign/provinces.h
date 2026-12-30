@@ -76,4 +76,10 @@ int campaign_provinces_monthly_production(resource_type resource);
  */
 int campaign_provinces_crisis_scenario(void);
 
+/**
+ * Puts goods into the granaries (food) and warehouses of the current city.
+ * @return Loads that found room
+ */
+int campaign_provinces_deliver_goods(resource_type resource, int loads);
+
 #endif // GAME_CAMPAIGN_PROVINCES_H
