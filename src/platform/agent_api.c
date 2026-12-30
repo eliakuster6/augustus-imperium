@@ -1,0 +1,1121 @@
+#include "platform/agent_api.h"
+
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+typedef SOCKET agent_socket;
+#define AGENT_NO_SOCKET INVALID_SOCKET
+#define agent_close_socket closesocket
+#define AGENT_SEND_FLAGS 0
+#else
+#include <arpa/inet.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+typedef int agent_socket;
+#define AGENT_NO_SOCKET (-1)
+#define agent_close_socket close
+#ifdef MSG_NOSIGNAL
+#define AGENT_SEND_FLAGS MSG_NOSIGNAL
+#else
+#define AGENT_SEND_FLAGS 0
+#endif
+#endif
+
+#include "SDL.h"
+
+#include "building/building.h"
+#include "building/construction.h"
+#include "building/type.h"
+#include "city/finance.h"
+#include "city/labor.h"
+#include "city/map.h"
+#include "city/population.h"
+#include "city/ratings.h"
+#include "city/warning.h"
+#include "core/encoding.h"
+#include "core/lang.h"
+#include "core/log.h"
+#include "figure/type.h"
+#include "game/file.h"
+#include "game/imperium/random_map.h"
+#include "game/imperium/realm.h"
+#include "game/settings.h"
+#include "game/state.h"
+#include "game/tick.h"
+#include "game/time.h"
+#include "graphics/screen.h"
+#include "graphics/screenshot.h"
+#include "graphics/window.h"
+#include "input/mouse.h"
+#include "map/building.h"
+#include "map/desirability.h"
+#include "map/grid.h"
+#include "map/terrain.h"
+#include "platform/screen.h"
+#include "window/city.h"
+#include "widget/minimap.h"
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define DEFAULT_PORT 47800
+#define LINE_MAX_LENGTH 4096
+#define MAX_TICKS_PER_REQUEST 100000
+#define TICKS_PER_DAY 50
+
+typedef enum {
+    PENDING_NONE = 0,
+    PENDING_CLICK,
+    PENDING_KEY,
+    PENDING_WAIT
+} pending_type;
+
+typedef struct {
+    char *text;
+    size_t length;
+    size_t capacity;
+} json_buffer;
+
+static struct {
+    int initialized;
+    agent_socket listener;
+    agent_socket client;
+    char input[LINE_MAX_LENGTH];
+    size_t input_length;
+    struct {
+        pending_type type;
+        int step;
+        int frames_left;
+        int x;
+        int y;
+        int button;
+        SDL_Keycode key;
+        SDL_Keymod modifiers;
+    } pending;
+    json_buffer out;
+} data = { 0, AGENT_NO_SOCKET, AGENT_NO_SOCKET };
+
+// ---------------------------------------------------------------------------------------------------------------
+// JSON output
+
+static void json_reserve(size_t extra)
+{
+    if (data.out.length + extra + 1 <= data.out.capacity) {
+        return;
+    }
+    size_t capacity = data.out.capacity ? data.out.capacity : 4096;
+    while (capacity < data.out.length + extra + 1) {
+        capacity *= 2;
+    }
+    char *text = realloc(data.out.text, capacity);
+    if (!text) {
+        return;
+    }
+    data.out.text = text;
+    data.out.capacity = capacity;
+}
+
+static void json_raw(const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    va_list copy;
+    va_copy(copy, args);
+    int needed = vsnprintf(0, 0, format, copy);
+    va_end(copy);
+    if (needed > 0) {
+        json_reserve((size_t) needed);
+        if (data.out.length + needed + 1 <= data.out.capacity) {
+            vsnprintf(data.out.text + data.out.length, (size_t) needed + 1, format, args);
+            data.out.length += needed;
+        }
+    }
+    va_end(args);
+}
+
+static void json_string(const char *value)
+{
+    json_raw("\"");
+    for (const unsigned char *c = (const unsigned char *) (value ? value : ""); *c; c++) {
+        switch (*c) {
+            case '"': json_raw("\\\""); break;
+            case '\\': json_raw("\\\\"); break;
+            case '\n': json_raw("\\n"); break;
+            case '\r': json_raw("\\r"); break;
+            case '\t': json_raw("\\t"); break;
+            default:
+                if (*c < 0x20) {
+                    json_raw("\\u%04x", *c);
+                } else {
+                    json_raw("%c", *c);
+                }
+                break;
+        }
+    }
+    json_raw("\"");
+}
+
+static void json_game_string(const uint8_t *value)
+{
+    char utf8[512];
+    utf8[0] = 0;
+    if (value) {
+        encoding_to_utf8(value, utf8, sizeof(utf8), 0);
+    }
+    json_string(utf8);
+}
+
+static void json_begin_ok(void)
+{
+    data.out.length = 0;
+    json_raw("{\"ok\":true");
+}
+
+static void reply_error(const char *format, ...)
+{
+    char message[512];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(message, sizeof(message), format, args);
+    va_end(args);
+    data.out.length = 0;
+    json_raw("{\"ok\":false,\"error\":");
+    json_string(message);
+    json_raw("}");
+}
+
+static void json_end(void)
+{
+    json_raw("}");
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Sockets
+
+static int set_non_blocking(agent_socket socket)
+{
+#ifdef _WIN32
+    u_long mode = 1;
+    return ioctlsocket(socket, FIONBIO, &mode) == 0;
+#else
+    int flags = fcntl(socket, F_GETFL, 0);
+    return flags >= 0 && fcntl(socket, F_SETFL, flags | O_NONBLOCK) == 0;
+#endif
+}
+
+static int last_error_is_would_block(void)
+{
+#ifdef _WIN32
+    return WSAGetLastError() == WSAEWOULDBLOCK;
+#else
+    return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR;
+#endif
+}
+
+static void close_client(void)
+{
+    if (data.client != AGENT_NO_SOCKET) {
+        agent_close_socket(data.client);
+        data.client = AGENT_NO_SOCKET;
+    }
+    data.input_length = 0;
+    data.pending.type = PENDING_NONE;
+}
+
+static void send_reply(void)
+{
+    if (data.client == AGENT_NO_SOCKET || !data.out.text) {
+        return;
+    }
+    json_raw("\n");
+    size_t sent = 0;
+    while (sent < data.out.length) {
+        int result = (int) send(data.client, data.out.text + sent, (int) (data.out.length - sent), AGENT_SEND_FLAGS);
+        if (result > 0) {
+            sent += (size_t) result;
+        } else if (result < 0 && last_error_is_would_block()) {
+            SDL_Delay(1);
+        } else {
+            close_client();
+            return;
+        }
+    }
+}
+
+void agent_api_init(void)
+{
+    if (data.initialized) {
+        return;
+    }
+#ifdef _WIN32
+    WSADATA wsa;
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
+        log_error("Agent API: WSAStartup failed", 0, 0);
+        return;
+    }
+#endif
+    int port = DEFAULT_PORT;
+    const char *port_env = getenv("AUGUSTUS_AGENT_PORT");
+    if (port_env && atoi(port_env) > 0) {
+        port = atoi(port_env);
+    }
+    agent_socket listener = socket(AF_INET, SOCK_STREAM, 0);
+    if (listener == AGENT_NO_SOCKET) {
+        log_error("Agent API: unable to create socket", 0, 0);
+        return;
+    }
+    int reuse = 1;
+    setsockopt(listener, SOL_SOCKET, SO_REUSEADDR, (const char *) &reuse, sizeof(reuse));
+    struct sockaddr_in address;
+    memset(&address, 0, sizeof(address));
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    address.sin_port = htons((unsigned short) port);
+    if (bind(listener, (struct sockaddr *) &address, sizeof(address)) != 0 || listen(listener, 1) != 0 ||
+        !set_non_blocking(listener)) {
+        log_error("Agent API: unable to listen on port", 0, port);
+        agent_close_socket(listener);
+        return;
+    }
+    data.listener = listener;
+    data.initialized = 1;
+    log_info("Agent API listening on 127.0.0.1 port", 0, port);
+}
+
+void agent_api_shutdown(void)
+{
+    if (!data.initialized) {
+        return;
+    }
+    close_client();
+    agent_close_socket(data.listener);
+    data.listener = AGENT_NO_SOCKET;
+    data.initialized = 0;
+    free(data.out.text);
+    data.out.text = 0;
+    data.out.length = data.out.capacity = 0;
+#ifdef _WIN32
+    WSACleanup();
+#endif
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Input injection
+
+static void push_mouse_motion(int x, int y)
+{
+    SDL_Event event;
+    memset(&event, 0, sizeof(event));
+    event.type = SDL_MOUSEMOTION;
+    event.motion.x = x;
+    event.motion.y = y;
+    SDL_PushEvent(&event);
+}
+
+static void push_mouse_button(int x, int y, int button, int down)
+{
+    SDL_Event event;
+    memset(&event, 0, sizeof(event));
+    event.type = down ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP;
+    event.button.button = (Uint8) button;
+    event.button.state = down ? SDL_PRESSED : SDL_RELEASED;
+    event.button.clicks = 1;
+    event.button.x = x;
+    event.button.y = y;
+    SDL_PushEvent(&event);
+}
+
+static void push_key(SDL_Keycode key, SDL_Keymod modifiers, int down)
+{
+    SDL_Event event;
+    memset(&event, 0, sizeof(event));
+    event.type = down ? SDL_KEYDOWN : SDL_KEYUP;
+    event.key.state = down ? SDL_PRESSED : SDL_RELEASED;
+    event.key.keysym.sym = key;
+    event.key.keysym.scancode = SDL_GetScancodeFromKey(key);
+    event.key.keysym.mod = (Uint16) modifiers;
+    SDL_PushEvent(&event);
+}
+
+static void push_text(const char *text)
+{
+    SDL_Event event;
+    memset(&event, 0, sizeof(event));
+    event.type = SDL_TEXTINPUT;
+    size_t length = strlen(text);
+    if (length >= sizeof(event.text.text)) {
+        length = sizeof(event.text.text) - 1;
+    }
+    memcpy(event.text.text, text, length);
+    event.text.text[length] = 0;
+    SDL_PushEvent(&event);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// State reports
+
+static const char *window_name(window_id id)
+{
+    switch (id) {
+        case WINDOW_LOGO: return "logo";
+        case WINDOW_MAIN_MENU: return "main_menu";
+        case WINDOW_CONFIG: return "config";
+        case WINDOW_FILE_DIALOG: return "file_dialog";
+        case WINDOW_POPUP_DIALOG: return "popup_dialog";
+        case WINDOW_PLAIN_MESSAGE_DIALOG: return "plain_message_dialog";
+        case WINDOW_MISSION_BRIEFING: return "mission_briefing";
+        case WINDOW_VICTORY_DIALOG: return "victory_dialog";
+        case WINDOW_MISSION_END: return "mission_end";
+        case WINDOW_CITY: return "city";
+        case WINDOW_CITY_MILITARY: return "city_military";
+        case WINDOW_TOP_MENU: return "top_menu";
+        case WINDOW_OVERLAY_MENU: return "overlay_menu";
+        case WINDOW_MILITARY_MENU: return "military_menu";
+        case WINDOW_BUILD_MENU: return "build_menu";
+        case WINDOW_SLIDING_SIDEBAR: return "sliding_sidebar";
+        case WINDOW_MESSAGE_DIALOG: return "message_dialog";
+        case WINDOW_MESSAGE_LIST: return "message_list";
+        case WINDOW_BUILDING_INFO: return "building_info";
+        case WINDOW_CITY_MAIN_MENU: return "city_main_menu";
+        case WINDOW_ADVISORS: return "advisors";
+        case WINDOW_EMPIRE: return "empire";
+        case WINDOW_TEXT_INPUT: return "text_input";
+        case WINDOW_IMPERIUM_PROVINCES: return "imperium_provinces";
+        case WINDOW_IMPERIUM_RANDOM_MAP: return "imperium_random_map";
+        case WINDOW_IMPERIUM_MENU: return "imperium_menu";
+        case WINDOW_IMPERIUM_REALM: return "imperium_realm";
+        case WINDOW_IMPERIUM_REGIONS: return "imperium_regions";
+        case WINDOW_IMPERIUM_WAR: return "imperium_war";
+        case WINDOW_IMPERIUM_SHARED: return "imperium_shared";
+        case WINDOW_IMPERIUM_SEND: return "imperium_send";
+        case WINDOW_IMPERIUM_NOTICE: return "imperium_notice";
+        default: return "other";
+    }
+}
+
+static int city_is_loaded(void)
+{
+    return map_grid_width() > 0;
+}
+
+static void reply_state(void)
+{
+    window_id id = window_get_id();
+    json_begin_ok();
+    json_raw(",\"window\":{\"id\":%d,\"name\":", (int) id);
+    json_string(window_name(id));
+    json_raw("},\"screen\":{\"width\":%d,\"height\":%d}", screen_width(), screen_height());
+    json_raw(",\"paused\":%s,\"speed\":%d", game_state_is_paused() ? "true" : "false", setting_game_speed());
+    json_raw(",\"date\":{\"year\":%d,\"month\":%d,\"day\":%d,\"tick\":%d}",
+        game_time_year(), game_time_month(), game_time_day(), game_time_tick());
+    if (city_is_loaded()) {
+        const map_tile *entry = city_map_entry_point();
+        const map_tile *exit = city_map_exit_point();
+        const map_tile *entry_flag = city_map_entry_flag();
+        const map_tile *exit_flag = city_map_exit_flag();
+        json_raw(",\"map\":{\"width\":%d,\"height\":%d,\"entry\":{\"x\":%d,\"y\":%d},\"exit\":{\"x\":%d,\"y\":%d}"
+            ",\"entry_flag\":{\"x\":%d,\"y\":%d},\"exit_flag\":{\"x\":%d,\"y\":%d}}",
+            map_grid_width(), map_grid_height(), entry->x, entry->y, exit->x, exit->y,
+            entry_flag->x, entry_flag->y, exit_flag->x, exit_flag->y);
+        json_raw(",\"treasury\":%d,\"population\":%d", city_finance_treasury(), city_population());
+        json_raw(",\"labor\":{\"workers_employed\":%d,\"workers_needed\":%d,\"unemployed\":%d,"
+            "\"unemployment_percent\":%d,\"wages\":%d}",
+            city_labor_workers_employed(), city_labor_workers_needed(), city_labor_workers_unemployed(),
+            city_labor_unemployment_percentage(), city_labor_wages());
+        json_raw(",\"ratings\":{\"culture\":%d,\"prosperity\":%d,\"peace\":%d,\"favor\":%d}",
+            city_rating_culture(), city_rating_prosperity(), city_rating_peace(), city_rating_favor());
+        int in_use = 0;
+        for (unsigned int id = 1; id < (unsigned int) building_count(); id++) {
+            if (building_get(id)->state == BUILDING_STATE_IN_USE) {
+                in_use++;
+            }
+        }
+        json_raw(",\"buildings\":%d", in_use);
+    }
+    json_raw(",\"imperium\":{\"active\":%s,\"city_id\":%d}",
+        imperium_realm_is_active() ? "true" : "false", imperium_realm_is_active() ? imperium_realm_current_city_id() : 0);
+    json_raw(",\"warnings\":[");
+    int first = 1;
+    for (int i = 0; i < 5; i++) {
+        const uint8_t *text = city_warning_get(i);
+        if (text && *text) {
+            json_raw(first ? "" : ",");
+            json_game_string(text);
+            first = 0;
+        }
+    }
+    json_raw("]");
+    json_end();
+}
+
+static void json_building(const building *b)
+{
+    int x = map_grid_offset_to_x(b->grid_offset);
+    int y = map_grid_offset_to_y(b->grid_offset);
+    json_raw("{\"id\":%u,\"type\":%d,\"name\":", b->id, (int) b->type);
+    json_game_string(lang_get_building_type_string(b->type));
+    json_raw(",\"x\":%d,\"y\":%d,\"size\":%d,\"state\":%d,\"workers\":%d", x, y, b->size, b->state, b->num_workers);
+    if (building_is_house(b->type)) {
+        json_raw(",\"house_level\":%d,\"population\":%d,\"room\":%d",
+            b->subtype.house_level, b->house_population, b->house_population_room);
+    }
+    json_raw("}");
+}
+
+static void reply_buildings(int type_filter)
+{
+    json_begin_ok();
+    json_raw(",\"buildings\":[");
+    int first = 1;
+    for (unsigned int id = 1; id < (unsigned int) building_count(); id++) {
+        building *b = building_get(id);
+        if (b->state == BUILDING_STATE_UNUSED) {
+            continue;
+        }
+        if (type_filter > 0 && (int) b->type != type_filter) {
+            continue;
+        }
+        json_raw(first ? "" : ",");
+        json_building(b);
+        first = 0;
+    }
+    json_raw("]");
+    json_end();
+}
+
+static void reply_building(unsigned int id)
+{
+    if (!id || id >= (unsigned int) building_count() || building_get(id)->state == BUILDING_STATE_UNUSED) {
+        reply_error("no building with id %u", id);
+        return;
+    }
+    json_begin_ok();
+    json_raw(",\"building\":");
+    json_building(building_get(id));
+    json_end();
+}
+
+static const struct {
+    int flag;
+    const char *name;
+} TERRAIN_NAMES[] = {
+    { TERRAIN_TREE, "tree" }, { TERRAIN_ROCK, "rock" }, { TERRAIN_WATER, "water" },
+    { TERRAIN_BUILDING, "building" }, { TERRAIN_SHRUB, "shrub" }, { TERRAIN_GARDEN, "garden" },
+    { TERRAIN_ROAD, "road" }, { TERRAIN_AQUEDUCT, "aqueduct" }, { TERRAIN_ELEVATION, "elevation" },
+    { TERRAIN_ACCESS_RAMP, "access_ramp" }, { TERRAIN_MEADOW, "meadow" }, { TERRAIN_RUBBLE, "rubble" },
+    { TERRAIN_WALL, "wall" }, { TERRAIN_GATEHOUSE, "gatehouse" }, { TERRAIN_HIGHWAY, "highway" },
+    { TERRAIN_SHALLOW_WATER, "shallow_water" }, { TERRAIN_MARSHLAND, "marshland" }, { TERRAIN_BEACH, "beach" },
+    { TERRAIN_RESERVOIR_RANGE, "reservoir_range" }, { TERRAIN_FOUNTAIN_RANGE, "fountain_range" }
+};
+
+static void json_tile(int x, int y)
+{
+    int grid_offset = map_grid_offset(x, y);
+    int terrain = map_terrain_get(grid_offset);
+    json_raw("{\"x\":%d,\"y\":%d,\"terrain\":[", x, y);
+    int first = 1;
+    for (size_t i = 0; i < sizeof(TERRAIN_NAMES) / sizeof(TERRAIN_NAMES[0]); i++) {
+        if (terrain & TERRAIN_NAMES[i].flag) {
+            json_raw(first ? "\"%s\"" : ",\"%s\"", TERRAIN_NAMES[i].name);
+            first = 0;
+        }
+    }
+    json_raw("],\"desirability\":%d", map_desirability_get(grid_offset));
+    unsigned int building_id = map_building_at(grid_offset);
+    if (building_id) {
+        building *b = building_get(building_id);
+        json_raw(",\"building\":{\"id\":%u,\"type\":%d,\"name\":", building_id, (int) b->type);
+        json_game_string(lang_get_building_type_string(b->type));
+        json_raw("}");
+    }
+    json_raw("}");
+}
+
+static void reply_tiles(int x, int y, int width, int height)
+{
+    if (!city_is_loaded()) {
+        reply_error("no city loaded");
+        return;
+    }
+    if (width < 1) {
+        width = 1;
+    }
+    if (height < 1) {
+        height = 1;
+    }
+    json_begin_ok();
+    json_raw(",\"tiles\":[");
+    int first = 1;
+    for (int ty = y; ty < y + height; ty++) {
+        for (int tx = x; tx < x + width; tx++) {
+            if (!map_grid_is_inside(tx, ty, 1)) {
+                continue;
+            }
+            json_raw(first ? "" : ",");
+            json_tile(tx, ty);
+            first = 0;
+        }
+    }
+    json_raw("]");
+    json_end();
+}
+
+/**
+ * One character per tile: '.' clear, 'T' tree, 'R' rock, '~' water, 'm' meadow, '=' road,
+ * 'B' building, 'a' aqueduct, 'W' wall, 's' shrub, 'g' garden, 'r' rubble, '^' elevation.
+ */
+static char tile_symbol(int grid_offset)
+{
+    int terrain = map_terrain_get(grid_offset);
+    if (terrain & TERRAIN_ROAD) return '=';
+    if (terrain & TERRAIN_BUILDING) return 'B';
+    if (terrain & TERRAIN_AQUEDUCT) return 'a';
+    if (terrain & (TERRAIN_WALL | TERRAIN_GATEHOUSE)) return 'W';
+    if (terrain & TERRAIN_WATER) return '~';
+    if (terrain & TERRAIN_TREE) return 'T';
+    if (terrain & TERRAIN_ROCK) return 'R';
+    if (terrain & TERRAIN_RUBBLE) return 'r';
+    if (terrain & TERRAIN_GARDEN) return 'g';
+    if (terrain & TERRAIN_SHRUB) return 's';
+    if (terrain & TERRAIN_ELEVATION) return '^';
+    if (terrain & TERRAIN_MEADOW) return 'm';
+    return '.';
+}
+
+static void reply_map(int x, int y, int width, int height)
+{
+    if (!city_is_loaded()) {
+        reply_error("no city loaded");
+        return;
+    }
+    if (width <= 0) {
+        width = map_grid_width();
+    }
+    if (height <= 0) {
+        height = map_grid_height();
+    }
+    json_begin_ok();
+    json_raw(",\"x\":%d,\"y\":%d,\"legend\":", x, y);
+    json_string(". clear, T tree, R rock, ~ water, m meadow, = road, B building, a aqueduct, W wall, "
+        "s shrub, g garden, r rubble, ^ elevation");
+    json_raw(",\"rows\":[");
+    char row[512];
+    for (int ty = y; ty < y + height; ty++) {
+        int length = 0;
+        for (int tx = x; tx < x + width && length < (int) sizeof(row) - 1; tx++) {
+            row[length++] = map_grid_is_inside(tx, ty, 1) ? tile_symbol(map_grid_offset(tx, ty)) : ' ';
+        }
+        row[length] = 0;
+        json_raw(ty == y ? "" : ",");
+        json_string(row);
+    }
+    json_raw("]");
+    json_end();
+}
+
+static void reply_building_types(void)
+{
+    json_begin_ok();
+    json_raw(",\"types\":[");
+    int first = 1;
+    for (int type = 1; type < BUILDING_TYPE_MAX; type++) {
+        const uint8_t *name = lang_get_building_type_string(type);
+        if (!name || !*name) {
+            continue;
+        }
+        json_raw(first ? "{\"id\":%d,\"name\":" : ",{\"id\":%d,\"name\":", type);
+        json_game_string(name);
+        json_raw("}");
+        first = 0;
+    }
+    json_raw("]");
+    json_end();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Actions
+
+static void run_ticks(int ticks)
+{
+    if (!city_is_loaded()) {
+        reply_error("no city loaded");
+        return;
+    }
+    if (ticks < 1 || ticks > MAX_TICKS_PER_REQUEST) {
+        reply_error("ticks must be between 1 and %d", MAX_TICKS_PER_REQUEST);
+        return;
+    }
+    int ran = 0;
+    for (; ran < ticks; ran++) {
+        game_tick_run();
+        if (window_is_invalid() && !window_is(WINDOW_CITY) && !window_is(WINDOW_CITY_MILITARY)) {
+            ran++;
+            break;
+        }
+        if (ran % TICKS_PER_DAY == 0) {
+            imperium_realm_update();
+        }
+    }
+    imperium_realm_update();
+    widget_minimap_invalidate();
+    window_invalidate();
+    json_begin_ok();
+    json_raw(",\"ticks\":%d,\"date\":{\"year\":%d,\"month\":%d,\"day\":%d},\"treasury\":%d,\"population\":%d"
+        ",\"window\":", ran, game_time_year(), game_time_month(), game_time_day(), city_finance_treasury(),
+        city_population());
+    json_string(window_name(window_get_id()));
+    json_end();
+}
+
+static void build(int type, int x1, int y1, int x2, int y2)
+{
+    if (!city_is_loaded()) {
+        reply_error("no city loaded");
+        return;
+    }
+    if (type <= BUILDING_NONE || type >= BUILDING_TYPE_MAX) {
+        reply_error("unknown building type %d", type);
+        return;
+    }
+    if (!map_grid_is_inside(x1, y1, 1) || !map_grid_is_inside(x2, y2, 1)) {
+        reply_error("coordinates outside the map");
+        return;
+    }
+    city_warning_clear_all();
+    int treasury_before = city_finance_treasury();
+    building_construction_set_type((building_type) type, 0);
+    building_construction_start(x1, y1, map_grid_offset(x1, y1));
+    if (!building_construction_in_progress()) {
+        building_construction_clear_type();
+        reply_error("construction could not start at %d,%d", x1, y1);
+        return;
+    }
+    building_construction_update(x2, y2, map_grid_offset(x2, y2));
+    int cost_preview = building_construction_cost();
+    building_construction_place();
+    building_construction_clear_type();
+    widget_minimap_invalidate();
+    window_invalidate();
+
+    int spent = treasury_before - city_finance_treasury();
+    json_begin_ok();
+    json_raw(",\"cost_preview\":%d,\"spent\":%d,\"placed\":%s", cost_preview, spent,
+        spent > 0 ? "true" : "false");
+    unsigned int building_id = map_building_at(map_grid_offset(x1, y1));
+    if (building_id) {
+        json_raw(",\"building\":");
+        json_building(building_get(building_id));
+    }
+    json_raw(",\"warnings\":[");
+    int first = 1;
+    for (int i = 0; i < 5; i++) {
+        const uint8_t *text = city_warning_get(i);
+        if (text && *text) {
+            json_raw(first ? "" : ",");
+            json_game_string(text);
+            first = 0;
+        }
+    }
+    json_raw("]");
+    json_end();
+}
+
+static void take_screenshot(const char *kind, const char *path)
+{
+    screenshot_type type = SCREENSHOT_DISPLAY;
+    if (strcmp(kind, "city") == 0) {
+        type = SCREENSHOT_FULL_CITY;
+    } else if (strcmp(kind, "minimap") == 0) {
+        type = SCREENSHOT_MINIMAP;
+    } else if (strcmp(kind, "screen") != 0) {
+        reply_error("screenshot kind must be screen, city or minimap");
+        return;
+    }
+    if (!path || !*path) {
+        reply_error("screenshot needs a file path");
+        return;
+    }
+    if (!graphics_save_screenshot_to_file(type, path)) {
+        reply_error("screenshot failed (city views need a loaded city)");
+        return;
+    }
+    json_begin_ok();
+    json_raw(",\"path\":");
+    json_string(path);
+    json_end();
+}
+
+static void new_map(const char *terrain, const char *size, unsigned int seed, int variant)
+{
+    static const char *TERRAINS[IMPERIUM_TERRAIN_MAX] = {
+        "plain", "river", "coast", "island", "forest", "mountain", "desert", "steppe"
+    };
+    int type = -1;
+    for (int i = 0; i < IMPERIUM_TERRAIN_MAX; i++) {
+        if (strcmp(terrain, TERRAINS[i]) == 0) {
+            type = i;
+        }
+    }
+    if (type < 0) {
+        reply_error("terrain must be plain, river, coast, island, forest, mountain, desert or steppe");
+        return;
+    }
+    imperium_map_size map_size = strcmp(size, "capital") == 0 ? IMPERIUM_MAP_SIZE_CAPITAL : IMPERIUM_MAP_SIZE_OUTPOST;
+    if (!imperium_random_map_start((imperium_terrain_type) type, map_size, seed, variant, IMPERIUM_START_YEAR,
+        ENEMY_0_BARBARIAN)) {
+        reply_error("map could not be created");
+        return;
+    }
+    window_city_show();
+    reply_state();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Request parsing
+
+static char *next_token(char **cursor)
+{
+    char *start = *cursor;
+    while (*start == ' ' || *start == '\t') {
+        start++;
+    }
+    if (!*start) {
+        *cursor = start;
+        return 0;
+    }
+    char *end = start;
+    while (*end && *end != ' ' && *end != '\t') {
+        end++;
+    }
+    if (*end) {
+        *end++ = 0;
+    }
+    *cursor = end;
+    return start;
+}
+
+static char *rest_of_line(char **cursor)
+{
+    char *start = *cursor;
+    while (*start == ' ' || *start == '\t') {
+        start++;
+    }
+    *cursor = start + strlen(start);
+    return start;
+}
+
+static int int_arg(char **cursor, int fallback)
+{
+    char *token = next_token(cursor);
+    return token ? atoi(token) : fallback;
+}
+
+static int mouse_button_from_name(const char *name)
+{
+    if (name && strcmp(name, "right") == 0) {
+        return SDL_BUTTON_RIGHT;
+    }
+    if (name && strcmp(name, "middle") == 0) {
+        return SDL_BUTTON_MIDDLE;
+    }
+    return SDL_BUTTON_LEFT;
+}
+
+static SDL_Keymod modifiers_from_names(char *names)
+{
+    SDL_Keymod modifiers = KMOD_NONE;
+    if (!names) {
+        return modifiers;
+    }
+    for (char *part = strtok(names, "+,"); part; part = strtok(0, "+,")) {
+        if (strcmp(part, "ctrl") == 0) {
+            modifiers |= KMOD_LCTRL;
+        } else if (strcmp(part, "shift") == 0) {
+            modifiers |= KMOD_LSHIFT;
+        } else if (strcmp(part, "alt") == 0) {
+            modifiers |= KMOD_LALT;
+        } else if (strcmp(part, "gui") == 0 || strcmp(part, "cmd") == 0) {
+            modifiers |= KMOD_LGUI;
+        }
+    }
+    return modifiers;
+}
+
+/** Handles one request. Returns 1 if the reply is ready, 0 if it follows after some frames. */
+static int handle_request(char *line)
+{
+    char *cursor = line;
+    char *command = next_token(&cursor);
+    if (!command) {
+        reply_error("empty request");
+        return 1;
+    }
+    if (strcmp(command, "ping") == 0) {
+        json_begin_ok();
+        json_raw(",\"pong\":true");
+        json_end();
+    } else if (strcmp(command, "state") == 0) {
+        reply_state();
+    } else if (strcmp(command, "buildings") == 0) {
+        reply_buildings(int_arg(&cursor, 0));
+    } else if (strcmp(command, "building") == 0) {
+        reply_building((unsigned int) int_arg(&cursor, 0));
+    } else if (strcmp(command, "building_types") == 0) {
+        reply_building_types();
+    } else if (strcmp(command, "tiles") == 0) {
+        int x = int_arg(&cursor, 0);
+        int y = int_arg(&cursor, 0);
+        int width = int_arg(&cursor, 1);
+        int height = int_arg(&cursor, 1);
+        if (width * height > 1024) {
+            reply_error("at most 1024 tiles per request");
+        } else {
+            reply_tiles(x, y, width, height);
+        }
+    } else if (strcmp(command, "map") == 0) {
+        // separate statements: the evaluation order of function arguments is unspecified in C
+        int x = int_arg(&cursor, 0);
+        int y = int_arg(&cursor, 0);
+        int width = int_arg(&cursor, 0);
+        int height = int_arg(&cursor, 0);
+        reply_map(x, y, width, height);
+    } else if (strcmp(command, "ticks") == 0) {
+        run_ticks(int_arg(&cursor, 1));
+    } else if (strcmp(command, "days") == 0) {
+        run_ticks(int_arg(&cursor, 1) * TICKS_PER_DAY);
+    } else if (strcmp(command, "pause") == 0) {
+        game_state_pause();
+        reply_state();
+    } else if (strcmp(command, "resume") == 0) {
+        game_state_unpause();
+        reply_state();
+    } else if (strcmp(command, "speed") == 0) {
+        int wanted = int_arg(&cursor, 100);
+        for (int i = 0; i < 60 && setting_game_speed() < wanted; i++) {
+            setting_increase_game_speed();
+        }
+        for (int i = 0; i < 60 && setting_game_speed() > wanted; i++) {
+            setting_decrease_game_speed();
+        }
+        reply_state();
+    } else if (strcmp(command, "build") == 0) {
+        int type = int_arg(&cursor, 0);
+        int x1 = int_arg(&cursor, -1);
+        int y1 = int_arg(&cursor, -1);
+        int x2 = int_arg(&cursor, x1);
+        int y2 = int_arg(&cursor, y1);
+        build(type, x1, y1, x2, y2);
+    } else if (strcmp(command, "new_map") == 0) {
+        char *terrain = next_token(&cursor);
+        char *size = next_token(&cursor);
+        char *seed = next_token(&cursor);
+        int variant = int_arg(&cursor, -1);
+        new_map(terrain ? terrain : "plain", size ? size : "outpost",
+            seed ? (unsigned int) strtoul(seed, 0, 10) : 1, variant);
+    } else if (strcmp(command, "resize") == 0) {
+        int width = int_arg(&cursor, 1280);
+        int height = int_arg(&cursor, 800);
+        platform_screen_set_window_size(width, height);
+        platform_screen_resize(width, height, 0);
+        window_invalidate();
+        data.pending.type = PENDING_WAIT;
+        data.pending.frames_left = 2;
+        return 0;
+    } else if (strcmp(command, "load") == 0) {
+        char *path = rest_of_line(&cursor);
+        int result = game_file_load_saved_game(path);
+        if (result != FILE_LOAD_SUCCESS) {
+            reply_error("could not load %s (code %d)", path, result);
+        } else {
+            window_city_show();
+            reply_state();
+        }
+    } else if (strcmp(command, "save") == 0) {
+        char *path = rest_of_line(&cursor);
+        if (!city_is_loaded() || !game_file_write_saved_game(path)) {
+            reply_error("could not save %s", path);
+        } else {
+            json_begin_ok();
+            json_raw(",\"path\":");
+            json_string(path);
+            json_end();
+        }
+    } else if (strcmp(command, "screenshot") == 0) {
+        char *kind = next_token(&cursor);
+        take_screenshot(kind ? kind : "screen", rest_of_line(&cursor));
+    } else if (strcmp(command, "move") == 0) {
+        int x = int_arg(&cursor, 0);
+        int y = int_arg(&cursor, 0);
+        push_mouse_motion(x, y);
+        data.pending.type = PENDING_WAIT;
+        data.pending.frames_left = 2;
+        return 0;
+    } else if (strcmp(command, "click") == 0) {
+        data.pending.x = int_arg(&cursor, 0);
+        data.pending.y = int_arg(&cursor, 0);
+        data.pending.button = mouse_button_from_name(next_token(&cursor));
+        data.pending.type = PENDING_CLICK;
+        data.pending.step = 0;
+        return 0;
+    } else if (strcmp(command, "key") == 0) {
+        char *name = next_token(&cursor);
+        SDL_Keycode key = name ? SDL_GetKeyFromName(name) : SDLK_UNKNOWN;
+        if (key == SDLK_UNKNOWN) {
+            reply_error("unknown key '%s' (use SDL key names like Escape, Return, Space, a, F1)", name ? name : "");
+            return 1;
+        }
+        data.pending.key = key;
+        data.pending.modifiers = modifiers_from_names(next_token(&cursor));
+        data.pending.type = PENDING_KEY;
+        data.pending.step = 0;
+        return 0;
+    } else if (strcmp(command, "text") == 0) {
+        push_text(rest_of_line(&cursor));
+        data.pending.type = PENDING_WAIT;
+        data.pending.frames_left = 2;
+        return 0;
+    } else if (strcmp(command, "wait_frames") == 0) {
+        data.pending.type = PENDING_WAIT;
+        data.pending.frames_left = int_arg(&cursor, 1);
+        if (data.pending.frames_left < 1) {
+            data.pending.frames_left = 1;
+        }
+        return 0;
+    } else {
+        reply_error("unknown command '%s'", command);
+    }
+    return 1;
+}
+
+/** Advances a request that spans several frames. Returns 1 when its reply is ready. */
+static int advance_pending(void)
+{
+    switch (data.pending.type) {
+        case PENDING_CLICK:
+            if (data.pending.step == 0) {
+                push_mouse_motion(data.pending.x, data.pending.y);
+                push_mouse_button(data.pending.x, data.pending.y, data.pending.button, 1);
+            } else if (data.pending.step == 1) {
+                push_mouse_button(data.pending.x, data.pending.y, data.pending.button, 0);
+            } else if (data.pending.step >= 3) {
+                break;
+            }
+            data.pending.step++;
+            return 0;
+        case PENDING_KEY:
+            if (data.pending.step == 0) {
+                push_key(data.pending.key, data.pending.modifiers, 1);
+            } else if (data.pending.step == 1) {
+                push_key(data.pending.key, data.pending.modifiers, 0);
+            } else if (data.pending.step >= 3) {
+                break;
+            }
+            data.pending.step++;
+            return 0;
+        case PENDING_WAIT:
+            if (--data.pending.frames_left > 0) {
+                return 0;
+            }
+            break;
+        default:
+            return 1;
+    }
+    data.pending.type = PENDING_NONE;
+    reply_state();
+    return 1;
+}
+
+static void accept_client(void)
+{
+    agent_socket client = accept(data.listener, 0, 0);
+    if (client == AGENT_NO_SOCKET) {
+        return;
+    }
+    if (!set_non_blocking(client)) {
+        agent_close_socket(client);
+        return;
+    }
+#ifdef SO_NOSIGPIPE
+    int no_sigpipe = 1;
+    setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, (const char *) &no_sigpipe, sizeof(no_sigpipe));
+#endif
+    // a new connection replaces the old one
+    close_client();
+    data.client = client;
+    log_info("Agent API: client connected", 0, 0);
+}
+
+static void read_client(void)
+{
+    while (data.input_length < sizeof(data.input) - 1) {
+        int received = (int) recv(data.client, data.input + data.input_length,
+            (int) (sizeof(data.input) - 1 - data.input_length), 0);
+        if (received > 0) {
+            data.input_length += (size_t) received;
+        } else if (received < 0 && last_error_is_would_block()) {
+            return;
+        } else {
+            close_client();
+            return;
+        }
+    }
+}
+
+void agent_api_update(void)
+{
+    if (!data.initialized) {
+        return;
+    }
+    // without a real display there is no vsync: keep the headless game from using a full CPU core
+    const char *driver = SDL_GetCurrentVideoDriver();
+    if (driver && (strcmp(driver, "dummy") == 0 || strcmp(driver, "offscreen") == 0)) {
+        SDL_Delay(5);
+    }
+    // The mouse of a headless game rests at a screen edge, which would scroll the city on its own.
+    // Without window focus the game does not scroll at the edges; clicks give the focus back for their frames.
+    if (data.pending.type == PENDING_NONE) {
+        mouse_set_window_focus(0);
+    }
+    accept_client();
+    if (data.client == AGENT_NO_SOCKET) {
+        return;
+    }
+    if (data.pending.type != PENDING_NONE) {
+        if (advance_pending()) {
+            send_reply();
+        }
+        return;
+    }
+    read_client();
+    if (data.client == AGENT_NO_SOCKET) {
+        return;
+    }
+    data.input[data.input_length] = 0;
+    char *newline = strchr(data.input, '\n');
+    if (!newline) {
+        if (data.input_length >= sizeof(data.input) - 1) {
+            reply_error("request too long");
+            send_reply();
+            data.input_length = 0;
+        }
+        return;
+    }
+    *newline = 0;
+    if (newline > data.input && newline[-1] == '\r') {
+        newline[-1] = 0;
+    }
+    char line[LINE_MAX_LENGTH];
+    snprintf(line, sizeof(line), "%s", data.input);
+    size_t consumed = (size_t) (newline - data.input) + 1;
+    memmove(data.input, data.input + consumed, data.input_length - consumed);
+    data.input_length -= consumed;
+
+    if (handle_request(line)) {
+        send_reply();
+    }
+}

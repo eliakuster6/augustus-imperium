@@ -15,6 +15,7 @@ option(DRAW_HIGHWAY_TERRAIN "Draw highway debug information." OFF)
 option(DRAW_ROAD_NETWORK_IDS "Draw road network IDs for debugging." OFF)
 option(DRAW_TILE_COORDS "Draw tile coordinates." OFF)
 option(AV1_VIDEO_SUPPORT "Enable AV1 video support." OFF)
+option(IMPERIUM_AGENT_API "Imperium: local TCP command channel for automated testing (SDL2 only)." OFF)
 
 if(${TARGET_PLATFORM} STREQUAL "vita" AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
     if(DEFINED ENV{VITASDK})
@@ -220,6 +221,12 @@ endif()
 if(DRAW_ROAD_NETWORK_IDS)
     add_definitions(-DDRAW_ROAD_NETWORK_IDS)
 endif()
+if(IMPERIUM_AGENT_API)
+    if(NOT ${SDL_VERSION} STREQUAL "2")
+        message(FATAL_ERROR "IMPERIUM_AGENT_API needs the SDL2 build")
+    endif()
+    add_definitions(-DIMPERIUM_AGENT_API)
+endif()
 
 set(ASSETS_DIR ${PROJECT_SOURCE_DIR}/res/assets)
 if (EXISTS ${PROJECT_SOURCE_DIR}/res/packed_assets)
@@ -267,6 +274,13 @@ set(PLATFORM_FILES
     ${PROJECT_SOURCE_DIR}/src/platform/user_path.c
     ${PROJECT_SOURCE_DIR}/src/platform/version.c
 )
+
+if (IMPERIUM_AGENT_API)
+    set(PLATFORM_FILES
+        ${PLATFORM_FILES}
+        ${PROJECT_SOURCE_DIR}/src/platform/agent_api.c
+    )
+endif()
 
 if (${TARGET_PLATFORM} STREQUAL "vita")
     set(PLATFORM_FILES
@@ -1187,6 +1201,9 @@ else()
 
     if(WIN32)
        target_link_libraries(${SHORT_NAME} dbghelp shlwapi ole32 shell32)
+       if(IMPERIUM_AGENT_API)
+           target_link_libraries(${SHORT_NAME} ws2_32)
+       endif()
     endif()
 
     if(UNIX AND NOT APPLE)

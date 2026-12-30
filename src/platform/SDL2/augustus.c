@@ -16,6 +16,9 @@
 #include "platform/file_manager.h"
 #include "platform/android/android.h"
 #include "platform/arguments.h"
+#ifdef IMPERIUM_AGENT_API
+#include "platform/agent_api.h"
+#endif
 #include "platform/cursor.h"
 #include "platform/emscripten/emscripten.h"
 #include "platform/file_manager_cache.h"
@@ -406,6 +409,9 @@ static void handle_event(SDL_Event *event)
 static void teardown(void)
 {
     SDL_Log("Exiting game");
+#ifdef IMPERIUM_AGENT_API
+    agent_api_shutdown();
+#endif
     game_exit();
     platform_screen_destroy();
     platform_log_teardown();
@@ -444,6 +450,9 @@ static void main_loop(void)
     } else {
         SDL_WaitEvent(NULL);
     }
+#ifdef IMPERIUM_AGENT_API
+    agent_api_update();
+#endif
 }
 
 static int init_sdl(int enable_joysticks)
@@ -706,6 +715,10 @@ static void setup(const augustus_args *args)
 
     data.quit = 0;
     data.active = 1;
+
+#ifdef IMPERIUM_AGENT_API
+    agent_api_init();
+#endif
 }
 
 int main(int argc, char **argv)
