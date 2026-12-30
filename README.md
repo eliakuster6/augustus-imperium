@@ -2,123 +2,122 @@
 
 [![Build](https://github.com/eliakuster6/augustus-imperium/actions/workflows/main.yml/badge.svg)](https://github.com/eliakuster6/augustus-imperium/actions/workflows/main.yml)
 
-Augustus Imperium ist ein Fork von [Augustus](https://github.com/Keriew/augustus) mit eigenen Spieländerungen.
-Kern ist ein neuer Spielmodus **Imperium**: Sie beginnen in Rom, gründen Außenposten in fremden Ländern, führen
-Feldzüge gegen die großen Reiche und bauen das Reich auf Wunsch zusammen mit anderen Spielern auf.
+Augustus Imperium is a fork of [Augustus](https://github.com/Keriew/augustus) with its own gameplay changes.
+At its heart is a new game mode, **Imperium**: you start in Rome, found outposts in foreign lands, wage campaigns
+against the great empires and, if you like, build the realm together with other players.
 
-> **Mit KI entwickelt:** Die Imperium-Änderungen in diesem Fork (Code, Texte, Pläne und dieses README) wurden mit
-> KI-Unterstützung erstellt, mit [Claude Code](https://claude.com/claude-code) von Anthropic. Ein Mensch gibt die
-> Ideen und Entscheidungen vor, die KI setzt sie um. Jede Änderung läuft als Pull Request durch die CI (Windows und
-> macOS). Die Pläne und ihre Umsetzung liegen im Ordner [`plans/`](plans/).
+The game speaks **English and German**, including all Imperium texts.
+
+> **Made with AI:** The Imperium changes in this fork (code, texts, plans and this README) were created with AI
+> assistance, using [Claude Code](https://claude.com/claude-code) by Anthropic. A human sets the ideas and makes
+> the decisions, the AI implements them. Every change goes through a pull request and CI (Windows and macOS).
+> The plans and how they were carried out are in the [`plans/`](plans/) folder.
 
 ## Download
 
-Die neueste Version für **Windows** und **Mac** (Intel und Apple Silicon) gibt es hier:
+Get the latest version for **Windows** and **Mac** (Intel and Apple Silicon) here:
 **[Releases → latest](https://github.com/eliakuster6/augustus-imperium/releases/tag/latest)**
 
-- **Windows:** `augustus-imperium-windows-x64.zip` entpacken und `augustus.exe` starten.
-- **Mac:** `augustus-imperium-mac.dmg` öffnen und Augustus nach „Programme“ ziehen. Beim ersten Start
-  **Rechtsklick → Öffnen** (die App ist nicht von Apple notarisiert). Meldet macOS „beschädigt“:
-  `xattr -cr /Applications/augustus.app` im Terminal ausführen.
+- **Windows:** unzip `augustus-imperium-windows-x64.zip` and run `augustus.exe`.
+- **Mac:** open `augustus-imperium-mac.dmg` and drag Augustus into "Applications". On first launch use
+  **right-click → Open** (the app is not notarized by Apple). If macOS says the app is "damaged", run
+  `xattr -cr /Applications/augustus.app` in Terminal.
 
-Beide Pakete enthalten zusätzliche Karten (`maps`) und das Handbuch (`manual`).
+Both packages include extra maps (`maps`) and the manual (`manual`).
 
-Wie Augustus braucht auch Augustus Imperium die Originaldateien (Grafik, Ton usw.) von **Caesar 3**, gepatcht auf
-Version 1.0.1.0. Beim ersten Start fragt das Spiel nach dem Caesar-3-Ordner. Mehr dazu unter
-[Spiel starten](#spiel-starten).
+Like Augustus, Augustus Imperium needs the original **Caesar 3** files (graphics, sounds, etc.), patched to
+version 1.0.1.0. On first launch the game asks for your Caesar 3 folder. See [Running the game](#running-the-game).
 
-## Der Imperium-Modus
+## The Imperium mode
 
-Im Hauptmenü öffnet **Imperium** den neuen Modus. Dort können Sie ein neues Reich gründen, ein Reich fortsetzen,
-eines von mehreren Reichen laden oder ein gemeinsames Reich öffnen. Es gibt kein festes Siegziel: Sie spielen,
-so lange Sie möchten.
+**Imperium** in the main menu opens the new mode. There you can found a new realm, continue a realm, load one of
+several realms or open a shared realm. There is no fixed victory goal: play as long as you like.
 
-### Reich und Städte
-- Start in **Rom**, das Sie beliebig ausbauen.
-- **Außenposten** in neuen Regionen gründen (2000 Denare und 100 Siedler). Jede Region hat ihr eigenes Gelände:
-  Ebene, Fluss, Küste, Insel, Wald, Gebirge, Wüste oder Steppe.
-- Jedes Gelände hat **Vor- und Nachteile** (z. B. Fischfang, Rohstoffe, Angriffe). Das Spiel zeigt die Boni an.
-- Außenposten werden von Feinden angegriffen. Halten Sie stand, wird der Außenposten **befriedet** und zur Stadt.
-- Über das **Reich**-Fenster wechseln Sie zwischen Ihren Städten. Alle Städte teilen einen gemeinsamen Kalender.
-- Nicht gespielte Städte arbeiten als **Provinzen** weiter: Sie liefern Tribut, Waren und Veteranen und bitten in
-  Krisen um Hilfe.
-- Reiche haben Namen und lassen sich umbenennen. Mehrere Reiche können nebeneinander bestehen.
+### Realm and cities
+- Start in **Rome** and build it up as far as you want.
+- Found **outposts** in new regions (2000 denarii and 100 settlers). Every region has its own terrain:
+  plain, river, coast, island, forest, mountain, desert or steppe.
+- Every terrain has **advantages and disadvantages** (fishing, raw materials, attacks and more). The game shows
+  the bonuses.
+- Enemies attack outposts. Hold out and the outpost is **pacified** and becomes a city.
+- The **Realm** window switches between your cities. All cities share one calendar.
+- Cities you are not playing keep working as **provinces**: they send tribute, goods and veterans, and ask for
+  help in a crisis.
+- Realms have names and can be renamed. Several realms can exist side by side.
 
-### Karten
-- Neue Städte bekommen **zufällig erzeugte Karten**, die einem Bauplan ihres Geländes folgen (Flusstal, Bucht,
-  Oase, Pass und viele mehr, 24 Baupläne). Keine Karte gleicht einer anderen.
-- Ein- und Ausgang sind immer erreichbar.
+### Maps
+- New cities get **randomly generated maps** that follow a blueprint of their terrain (river valley, bay, oasis,
+  mountain pass and many more, 24 blueprints in all). No two maps are alike.
+- Entry and exit are always reachable.
 
-### Feldzüge
-- Vier große Reiche mit je drei Provinzen: **Perserreich, Ägypten, Karthago, Germanischer Bund**.
-- Ein Feldzug kostet 5000 Denare und 200 Siedler und gründet ein Kriegslager. Wehren Sie drei Angriffswellen ab,
-  ist die Provinz erobert und wird zu einer befriedeten Stadt Ihres Reichs.
-- Bis zu 25 Städte pro Reich.
+### Campaigns
+- Four great empires with three provinces each: **Persian Empire, Egypt, Carthage, Germanic League**.
+- A campaign costs 5000 denarii and 200 settlers and founds a war camp. Repel three attack waves and the province
+  is conquered and becomes a pacified city of your realm.
+- Up to 25 cities per realm.
 
-### Armee und Schlachten
-- **Größere und mehr Legionen** (24 Soldaten pro Legion, 8 Legionen als Grundwert).
-- **Ausrüstung** für Legionen mit Waffennachschub, Belagerungen und Legionsgeneräle.
-- **Truppengattungen** nach dem Schere-Stein-Papier-Prinzip: Fußtruppen, Speerträger, Reiterei, Fernkämpfer und
-  große Einheiten (Elefanten, Streitwagen) sind gegen bestimmte Gegner stark und gegen andere schwach.
-- **Formationen** wirken sich wirklich aus. Die Schildkröte ist die Kolonnenformation des Spiels.
-- Legionen können sich zu **Triariern** (Speerträger) oder **Schleuderern** ausbilden.
-- Neue Gegner: **Schildwall**, **Kataphrakte** und **Schleuderer**.
-- Das Legionsfenster und das Gegnerfenster zeigen Stärken und Schwächen an.
-- **Überfälle:** Auch Rom und befriedete Städte werden ab und zu von Räubern überfallen. Bei geringer Gunst oder
-  schlechter Stimmung können **Prätorianer meutern**.
+### Army and battles
+- **Larger and more legions** (24 soldiers per legion, 8 legions as the base).
+- Legion **equipment** with weapon resupply, sieges and legion generals.
+- **Unit classes** work like rock-paper-scissors: infantry, spearmen, cavalry, ranged units and large units
+  (elephants, chariots) are strong against some enemies and weak against others.
+- **Formations** really matter. The tortoise is the game's column formation.
+- Legions can train as **triarii** (spearmen) or **slingers**.
+- New enemies: **shield wall**, **cataphracts** and **slingers**.
+- The legion window and the enemy info show strengths and weaknesses.
+- **Raids:** Rome and pacified cities are attacked by raiders now and then. With low favor or bad sentiment,
+  **praetorians may mutiny**.
 
-### Wirtschaft
-- **Märkte verteilen ihre Waren selbst** an alle Häuser in ihrer Reichweite: gleichmäßig oder nach Hausstufe.
-  Die umherziehende Markthändlerin entfällt. Das Marktfenster zeigt, wie viele Häuser versorgt sind.
-- Für Produktions- und Lagergebäude lässt sich die **Belegschaft** einstellen.
+### Economy
+- **Markets hand out their goods themselves** to every house in range, evenly or by house level. The roaming
+  market trader is gone. The market window shows how many houses are supplied.
+- You can choose the **workforce** of production and storage buildings.
 
-### Mehrspieler über einen geteilten Ordner
-- Mit **Reich teilen** legen Sie ein Reich in einen Cloud-Ordner (Dropbox, Google Drive, OneDrive). Ihre Mitspieler
-  öffnen es im Imperium-Menü über **Gemeinsames Reich öffnen**.
-- Eine Stadt, an der jemand baut, ist für die anderen **gesperrt**. Ist der Spieler fertig, kann ein anderer ab dem
-  gespeicherten Stand weiterbauen.
-- Spieler schicken sich **Geld, Waren, Nachrichten und Soldaten**. Provinzlieferungen und Krisen werden unter den
-  Spielern aufgeteilt.
-- Das Spiel braucht dafür keine Netzwerkverbindung. Es liest und schreibt nur Dateien, die Übertragung übernimmt
-  der Cloud-Dienst.
+### Multiplayer through a shared folder
+- **Share realm** puts a realm into a cloud folder (Dropbox, Google Drive, OneDrive). Your fellow players open it
+  from the Imperium menu with **Open shared realm**.
+- A city someone is building in is **locked** for everyone else. Once that player is done, another can carry on
+  from the saved state.
+- Players send each other **money, goods, messages and soldiers**. Province deliveries and crises are split
+  between the players.
+- No network connection is needed. The game only reads and writes files, and the cloud service does the transfer.
 
-## Was Augustus mitbringt
+## What Augustus brings
 
-Augustus Imperium baut auf [Augustus](https://github.com/Keriew/augustus) auf. Augustus ist ein Fork von
-[Julius](https://github.com/bvschaik/julius) und erweitert Caesar 3 um anpassbares Gameplay, zum Beispiel:
-Straßensperren, Sonderaufträge für Märkte, einen gemeinsamen Arbeitskräfte-Pool, teilweise Lagerung in
-Warenhäusern, höhere Spielgrenzen, Zoom und vieles mehr. Alle Augustus-Änderungen erklärt das
-[Augustus-Handbuch (Englisch)](res/manual/augustus_manual_en_4_0.pdf).
+Augustus Imperium is built on [Augustus](https://github.com/Keriew/augustus). Augustus is a fork of
+[Julius](https://github.com/bvschaik/julius) and adds customizable gameplay to Caesar 3, for example roadblocks,
+market special orders, a global labour pool, partial warehouse storage, increased game limits, zoom and much more.
+The [Augustus manual](res/manual/augustus_manual_en_4_0.pdf) explains all Augustus changes.
 
-Augustus Imperium lädt Spielstände von Caesar 3, Julius und Augustus. Spielstände aus Augustus Imperium
-funktionieren **nicht** in Caesar 3, Julius oder dem originalen Augustus.
+Augustus Imperium loads saves from Caesar 3, Julius and Augustus. Saves made with Augustus Imperium do **not**
+work in Caesar 3, Julius or the original Augustus.
 
-## Spiel starten
+## Running the game
 
-1. Das Paket für Ihre Plattform herunterladen (siehe [Download](#download)).
-2. Das Spiel starten. Es fragt nach dem Caesar-3-Ordner. Alternativ das Spiel direkt in den Caesar-3-Ordner kopieren.
-3. Das Spiel braucht Schreibrechte im Datenordner, denn dort liegen die Spielstände.
-4. Caesar 3 muss auf Version 1.0.1.0 gepatcht sein. Fehlt der Patch, meldet Augustus das.
-   [Patch herunterladen](https://github.com/bvschaik/julius/wiki/Patches).
+1. Download the package for your platform (see [Download](#download)).
+2. Start the game. It asks for your Caesar 3 folder. You can also copy the game into the Caesar 3 folder.
+3. The game needs write access to its data folder, because saves are stored there.
+4. Caesar 3 must be patched to version 1.0.1.0. If the patch is missing, Augustus tells you.
+   [Download the patch](https://github.com/bvschaik/julius/wiki/Patches).
 
-Optional unterstützt das Spiel die [hochwertigen MP3-Dateien](https://github.com/bvschaik/julius/wiki/MP3-Support).
-Weitere Hinweise und Startoptionen: [Running Julius](https://github.com/bvschaik/julius/wiki/Running-Julius).
+The game optionally supports the [high-quality MP3 files](https://github.com/bvschaik/julius/wiki/MP3-Support).
+More instructions and startup options: [Running Julius](https://github.com/bvschaik/julius/wiki/Running-Julius).
 
-## Selbst bauen
+## Building it yourself
 
-Siehe [doc/BUILDING.md](doc/BUILDING.md). Die CI (`.github/workflows/main.yml`) baut jeden Pull Request für
-**Windows (MinGW x64)** und **macOS** und lädt bei jedem Push auf `master` beide Pakete in den Release `latest`.
+See [doc/BUILDING.md](doc/BUILDING.md). CI (`.github/workflows/main.yml`) builds every pull request for
+**Windows (MinGW x64)** and **macOS**, and on every push to `master` uploads both packages to the `latest` release.
 
-## Bekannte Fehler aus Caesar 3
+## Known Caesar 3 bugs
 
-Siehe die Liste der [Bugs & idiosyncrasies](https://github.com/bvschaik/julius/wiki/Caesar-3-bugs).
+See the list of [Bugs & idiosyncrasies](https://github.com/bvschaik/julius/wiki/Caesar-3-bugs).
 
-## Dank und Lizenz
+## Thanks and license
 
-Großen Dank an die Entwickler von [Augustus](https://github.com/Keriew/augustus) und
-[Julius](https://github.com/bvschaik/julius), auf deren Arbeit dieser Fork aufbaut. Die Augustus-Community trifft
-sich auf [Discord](https://discord.gg/GamerZakh); Karten und Szenarien gibt es bei
+Many thanks to the developers of [Augustus](https://github.com/Keriew/augustus) and
+[Julius](https://github.com/bvschaik/julius), whose work this fork builds on. The Augustus community meets on
+[Discord](https://discord.gg/GamerZakh), and maps and scenarios are on
 [Caesar 3 Heaven](https://caesar3.heavengames.com/downloads/lister.php?&category=augustus_scen&start=0&s=dls&o=d).
-Fragen zu Augustus Imperium bitte nicht dort stellen, denn dieser Fork ist kein Teil des offiziellen Augustus.
+Please do not ask about Augustus Imperium there: this fork is not part of the official Augustus.
 
-Lizenz: [GNU AGPL v3](LICENSE.txt), wie Augustus.
+License: [GNU AGPL v3](LICENSE.txt), like Augustus.
