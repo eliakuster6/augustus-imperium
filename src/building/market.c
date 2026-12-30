@@ -9,6 +9,8 @@
 #include "core/config.h"
 #include "game/resource.h"
 #include "map/data.h"
+#include "map/grid.h"
+#include "map/road_network.h"
 #include "scenario/property.h"
 
 #include <stdlib.h>
@@ -183,13 +185,21 @@ static int collect_houses(void)
     return 1;
 }
 
+/**
+ * Houses do not store their road network: building_maintenance_check_rome_access() only keeps their road access tile.
+ */
+static int house_road_network(const building *house)
+{
+    return map_road_network_get(map_grid_offset(house->road_access_x, house->road_access_y));
+}
+
 static int collect_houses_in_range(building *market)
 {
     int size = building_properties_for_type(market->type)->size;
     int num = 0;
     for (int i = 0; i < distribution.num_houses; i++) {
         building *house = distribution.houses[i];
-        if (house->road_network_id == market->road_network_id &&
+        if (house_road_network(house) == market->road_network_id &&
             building_dist(market->x, market->y, size, size, house) <= MARKET_MAX_DISTANCE) {
             distribution.in_range[num++] = house;
         }
