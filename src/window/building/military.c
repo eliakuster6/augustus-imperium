@@ -12,6 +12,7 @@
 #include "core/dir.h"
 #include "core/log.h"
 #include "core/string.h"
+#include "figure/combat_class.h"
 #include "figure/formation_legion.h"
 #include "graphics/button.h"
 #include "graphics/generic_button.h"
@@ -635,6 +636,18 @@ void window_building_draw_legion_info_foreground(building_info_context *c)
     lang_text_draw(138, title_id, c->x_offset + 24, c->y_offset + 276, FONT_NORMAL_WHITE);
     lang_text_draw_multiline(138, text_id, c->x_offset + 24, c->y_offset + 292,
         BLOCK_SIZE * (c->width_blocks - 4), FONT_NORMAL_GREEN);
+
+    // Imperium: what the current formation and the unit are good and bad against
+    if (c->height_blocks >= 28) {
+        translation_key formation_text = combat_class_formation_text(m->layout);
+        if (formation_text) {
+            text_draw(translation_for(formation_text), c->x_offset + 24, c->y_offset + 372, FONT_NORMAL_BLACK, 0);
+        }
+        translation_key class_text = combat_class_text(combat_class_for(m->figure_type, m->specialization));
+        if (class_text) {
+            text_draw(translation_for(class_text), c->x_offset + 24, c->y_offset + 388, FONT_NORMAL_BLACK, 0);
+        }
+    }
 
     if (!m->in_distant_battle &&
         (!m->is_at_fort || formation_legion_can_return_to_position(m))) {

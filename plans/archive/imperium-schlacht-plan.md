@@ -8,7 +8,7 @@
 
 **Tech Stack:** C99, SDL2, CMake. No local full build: local check is `python-zig cc`, CI builds Windows MinGW x64 + macOS.
 
-**Spec:** `plans/imperium-schlacht.md`
+**Spec:** `plans/archive/imperium-schlacht.md`
 
 ## Global Constraints
 - Windows **and** macOS: CI `.github/workflows/main.yml` must be green on both before each merge (`gh pr checks <n> -R eliakuster6/augustus-imperium`).

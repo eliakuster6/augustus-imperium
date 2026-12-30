@@ -2653,6 +2653,15 @@ static translation_string all_strings[] = {
     {TR_IMPERIUM_SPEC_TO_SLINGERS, "To slingers"},
     {TR_IMPERIUM_SPEC_TO_LEGIONARIES, "To legionaries"},
     {TR_IMPERIUM_SPEC_TO_JAVELINS, "To javelins"},
+    {TR_IMPERIUM_CLASS_FOOT, "Foot: strong vs spears, weak vs elephants and missiles"},
+    {TR_IMPERIUM_CLASS_SPEAR, "Spears: strong vs cavalry and elephants, weak vs foot"},
+    {TR_IMPERIUM_CLASS_CAVALRY, "Cavalry: strong vs missile troops, weak vs spears"},
+    {TR_IMPERIUM_CLASS_RANGED, "Missile troops: strong vs foot soldiers, weak vs cavalry"},
+    {TR_IMPERIUM_CLASS_LARGE, "Large: breaks lines, weak vs spears and missiles"},
+    {TR_IMPERIUM_FORMATION_LINE, "Line: good vs foot soldiers, open flank vs cavalry"},
+    {TR_IMPERIUM_FORMATION_DOUBLE_LINE, "Double line: good vs foot, holds cavalry charges"},
+    {TR_IMPERIUM_FORMATION_TORTOISE, "Tortoise: almost immune to missiles, weak in melee"},
+    {TR_IMPERIUM_FORMATION_MOP_UP, "Mop up: strong vs fleeing enemies, weak defense"},
 };
 
 void translation_english(const translation_string **strings, int *num_strings)
