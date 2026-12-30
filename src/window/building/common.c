@@ -120,7 +120,7 @@ void window_building_draw_levy(int amount, int x_offset, int y_offset)
 } ***/
 
 #define WORKFORCE_BUTTON_WIDTH 136
-#define WORKFORCE_BUTTON_HEIGHT 20
+#define WORKFORCE_BUTTON_HEIGHT 18
 
 static void button_workforce(const generic_button *button);
 
@@ -155,8 +155,8 @@ void window_building_draw_workforce_button(building_info_context *c)
     int width = text_get_width(translation_for(TR_IMPERIUM_WORKFORCE), FONT_NORMAL_WHITE) +
         text_get_number_width(building_get_workforce_percentage(b), '@', " %", FONT_NORMAL_WHITE) + 4;
     int text_x = x + (WORKFORCE_BUTTON_WIDTH - width) / 2;
-    text_x += text_draw(translation_for(TR_IMPERIUM_WORKFORCE), text_x, y + 5, FONT_NORMAL_WHITE, 0) + 4;
-    text_draw_number(building_get_workforce_percentage(b), '@', " %", text_x, y + 5, FONT_NORMAL_WHITE, 0);
+    text_x += text_draw(translation_for(TR_IMPERIUM_WORKFORCE), text_x, y + 4, FONT_NORMAL_WHITE, 0) + 4;
+    text_draw_number(building_get_workforce_percentage(b), '@', " %", text_x, y + 4, FONT_NORMAL_WHITE, 0);
 }
 
 int window_building_handle_mouse_workforce_button(const mouse *m, building_info_context *c)
@@ -192,7 +192,7 @@ static void draw_employment_details(building_info_context *c, building *b, int y
     if (laborers_needed && building_workforce_is_adjustable(b->type)) {
         c->workforce_button.active = 1;
         c->workforce_button.x_offset = c->x_offset + BLOCK_SIZE * c->width_blocks - 24 - WORKFORCE_BUTTON_WIDTH;
-        c->workforce_button.y_offset = y_offset + 36;
+        c->workforce_button.y_offset = y_offset + 40;
     }
     if (laborers_needed) {
         if (b->state == BUILDING_STATE_MOTHBALLED) {
