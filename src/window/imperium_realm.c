@@ -311,6 +311,7 @@ static void draw_foreground(void)
     for (int i = 0; i < campaign_provinces_count_active(); i++) {
         tribute += campaign_provinces_tribute_per_delivery(campaign_provinces_get_active(i));
     }
+    tribute /= imperium_realm_delivery_share();
     int width = text_draw(translation_for(TR_IMPERIUM_REALM_TRIBUTE), 56, 343, FONT_NORMAL_BLACK, 0);
     text_draw_number(tribute, '@', " Dn", 56 + width, 343, FONT_NORMAL_BLACK, 0);
 

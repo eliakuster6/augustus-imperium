@@ -11,6 +11,8 @@
  *   cities/city<id>.xml           what the realm knows about a city, written by the player holding its lock
  *   cities/city<id>.svx           saved game of a city, written by the player holding its lock
  *   locks/city<id>.<player>.lock  lock of a city, written by that player only
+ *   inbox/city<id>/<time>-<player>-<n>.txt  what other players sent to a city, removed by the player who
+ *                                 opens the city next (crises, deliveries, messages, soldiers)
  *
  * A player holds the lock of the city they play. Nobody else can open that city. The lock carries a
  * heartbeat. A lock whose heartbeat did not change for IMPERIUM_SHARED_LOCK_STALE_SECONDS, as seen from this
@@ -111,5 +113,34 @@ void imperium_shared_lock_break(const char *folder, int city_id, const char *pla
  * Number of different players that hold a lock that is not orphaned, including us.
  */
 int imperium_shared_count_players(const char *folder);
+
+/**
+ * Puts an entry into the inbox of a city. The entry is a short text of key=value lines.
+ * @return 1 on success
+ */
+int imperium_shared_inbox_put(const char *folder, int city_id, const char *player, const char *text);
+
+/**
+ * Calls the callback for every entry in the inbox of a city, oldest first.
+ * @param callback Gets the path of the entry and its text
+ */
+void imperium_shared_inbox_read(const char *folder, int city_id, void (*callback)(const char *path, const char *text));
+
+/**
+ * Removes an entry from an inbox.
+ */
+void imperium_shared_inbox_remove(const char *path);
+
+/**
+ * Reads an integer value from the text of an inbox entry.
+ * @return The value, or default_value if the key is missing
+ */
+int imperium_shared_entry_int(const char *text, const char *key, int default_value);
+
+/**
+ * Reads a text value from the text of an inbox entry into dst.
+ * @return 1 if the key exists
+ */
+int imperium_shared_entry_text(const char *text, const char *key, char *dst, size_t dst_size);
 
 #endif // GAME_IMPERIUM_SHARED_REALM_H

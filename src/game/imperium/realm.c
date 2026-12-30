@@ -418,6 +418,15 @@ static imperium_city *find_city(int city_id)
     return 0;
 }
 
+static void apply_percent(imperium_city *city, int percent)
+{
+    city->population = city->population * (100 + percent) / 100;
+    city->soldiers = city->soldiers * (100 + percent) / 100;
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        city->production[r] = city->production[r] * (100 + percent) / 100;
+    }
+}
+
 static int is_newer_date(int year, int month, int than_year, int than_month)
 {
     return year * 12 + month > than_year * 12 + than_month;
@@ -455,6 +464,36 @@ static void read_locks(const shared_entry *entry)
     }
 }
 
+static int holds_lock(int realm_id, int city_id);
+
+static imperium_city *inbox_city;
+
+static void apply_pending_entry(const char *path, const char *text)
+{
+    (void) path;
+    char type[16];
+    if (inbox_city && imperium_shared_entry_text(text, "type", type, sizeof(type)) && strcmp(type, "crisis") == 0) {
+        apply_percent(inbox_city, imperium_shared_entry_int(text, "percent", 0));
+    }
+}
+
+/**
+ * Crises of other players change a city that nobody plays only through its inbox: until somebody plays it
+ * again, the realm shows the city as if they had happened.
+ */
+static void apply_pending_crises(const shared_entry *entry)
+{
+    for (int i = 0; i < data.realm.num_cities; i++) {
+        imperium_city *city = &data.realm.cities[i];
+        if (city->played_by[0] || holds_lock(entry->id, city->id)) {
+            continue;
+        }
+        inbox_city = city;
+        imperium_shared_inbox_read(entry->folder, city->id, apply_pending_entry);
+    }
+    inbox_city = 0;
+}
+
 static int load_shared_realm(const shared_entry *entry)
 {
     memset(&data.realm, 0, sizeof(data.realm));
@@ -488,6 +527,7 @@ static int load_shared_realm(const shared_entry *entry)
     data.realm.shared = 1;
     data.realm.current_city = entry->last_city;
     read_locks(entry);
+    apply_pending_crises(entry);
     data.loaded_realm_id = entry->id;
     return 1;
 }
@@ -1045,6 +1085,21 @@ int imperium_realm_start_war(imperium_region region)
     return 1;
 }
 
+static void consume_entry(const char *path, const char *text)
+{
+    char type[16];
+    if (imperium_shared_entry_text(text, "type", type, sizeof(type)) && strcmp(type, "crisis") == 0) {
+        // the city is played again: its own numbers replace what the crisis did to the province
+        imperium_shared_inbox_remove(path);
+    }
+}
+
+/** Works through what other players sent to the city we just opened. */
+static void consume_inbox(const shared_entry *entry, int city_id)
+{
+    imperium_shared_inbox_read(entry->folder, city_id, consume_entry);
+}
+
 imperium_switch_result imperium_realm_switch_to_city(int city_id)
 {
     if (!imperium_realm_get_current()) {
@@ -1106,6 +1161,7 @@ void imperium_realm_on_game_loaded(void)
             return;
         }
         remember_shared_city(city_id);
+        consume_inbox(entry, city_id);
     }
     // the other cities lived on while this one was not played: catch up with the realm's date
     game_time_set_date_forward(data.realm.year, data.realm.month);
@@ -1160,12 +1216,45 @@ void imperium_realm_change_province(int city_id, int percent)
     if (!city) {
         return;
     }
-    city->population = city->population * (100 + percent) / 100;
-    city->soldiers = city->soldiers * (100 + percent) / 100;
-    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
-        city->production[r] = city->production[r] * (100 + percent) / 100;
+    if (data.realm.shared) {
+        // only the player of a city writes its file: the change goes into its inbox
+        const shared_entry *entry = find_shared(data.realm.id);
+        if (!entry || city->played_by[0]) {
+            return;
+        }
+        char text[64];
+        snprintf(text, sizeof(text), "type=crisis\npercent=%d\n", percent);
+        if (imperium_shared_inbox_put(entry->folder, city_id, data.shared.player, text)) {
+            apply_percent(city, percent);
+        }
+        return;
     }
+    apply_percent(city, percent);
     save_realm();
+}
+
+int imperium_realm_province_is_free(int city_id)
+{
+    if (!imperium_realm_get_current()) {
+        return 0;
+    }
+    const imperium_city *city = find_city(city_id);
+    return city && !city->played_by[0];
+}
+
+int imperium_realm_delivery_share(void)
+{
+    static time_t last_count;
+    static int players = 1;
+    if (!imperium_realm_get_current() || !data.realm.shared) {
+        return 1;
+    }
+    const shared_entry *entry = find_shared(data.realm.id);
+    if (entry && time(0) - last_count >= SHARED_CHECK_SECONDS) {
+        players = imperium_shared_count_players(entry->folder);
+        last_count = time(0);
+    }
+    return players > 0 ? players : 1;
 }
 
 void imperium_realm_set_current_city_status(imperium_city_status status)
