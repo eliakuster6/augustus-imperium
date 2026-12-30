@@ -57,3 +57,8 @@ figure_type figure_enemy_variant_base(figure_type type)
             return type;
     }
 }
+
+int figure_enemy_variant_speed(figure_type type, int base_speed)
+{
+    return type == FIGURE_ENEMY_SHIELD_WALL ? 1 : base_speed;
+}

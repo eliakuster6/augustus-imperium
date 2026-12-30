@@ -28,4 +28,9 @@ figure_type figure_enemy_variant_look_alike(figure_type type, int enemy_type);
  */
 figure_type figure_enemy_variant_base(figure_type type);
 
+/**
+ * Marching speed of an enemy whose action function uses base_speed: the shield wall is always slow
+ */
+int figure_enemy_variant_speed(figure_type type, int base_speed);
+
 #endif // FIGURE_ENEMY_VARIANT_H
