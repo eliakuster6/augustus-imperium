@@ -35,6 +35,7 @@ enum {
     ROW_GOODS_1,
     ROW_GOODS_2,
     ROW_GOODS_3,
+    ROW_SOLDIERS,
     ROW_PLAYER,
     ROW_TEXT,
     NUM_ROWS
@@ -86,7 +87,7 @@ static void init_buttons(void)
             init_button(base, VALUE_X - 28, y, VALUE_WIDTH + 56, button_text, row, 0);
             continue;
         }
-        if (row == ROW_MONEY) {
+        if (row == ROW_MONEY || row == ROW_SOLDIERS) {
             init_button(base, VALUE_X - 28, y, 24, button_amount, row, -1);
             init_button(base + 1, VALUE_X + VALUE_WIDTH + 4, y, 24, button_amount, row, 1);
             continue;
@@ -173,7 +174,7 @@ static void draw_arrows(int row, int with_amount)
     for (int i = 0; i < (with_amount ? 4 : 2); i++) {
         const generic_button *b = &buttons[base + i];
         const char *label = (i == 0) ? "<" : (i == 1) ? ">" : (i == 2) ? "-" : "+";
-        if (row == ROW_MONEY) {
+        if (row == ROW_MONEY || row == ROW_SOLDIERS) {
             label = i == 0 ? "-" : "+";
         }
         button_border_draw(b->x, b->y, b->width, b->height, data.focus_button_id == (unsigned int) (base + i + 1));
@@ -231,6 +232,11 @@ static void draw_foreground(void)
         }
     }
 
+    draw_label(ROW_SOLDIERS, TR_IMPERIUM_SEND_SOLDIERS);
+    text_draw_number_centered(data.shipment.soldiers, VALUE_X, ROW_Y + ROW_SOLDIERS * ROW_STEP, VALUE_WIDTH,
+        FONT_NORMAL_BLACK);
+    draw_arrows(ROW_SOLDIERS, 0);
+
     // message
     draw_label(ROW_PLAYER, TR_IMPERIUM_SEND_TO_PLAYER);
     if (data.num_players) {
@@ -248,7 +254,7 @@ static void draw_foreground(void)
     text_draw_ellipsized(data.message[0] ? data.message : translation_for(TR_IMPERIUM_SEND_WRITE),
         text_button->x + 6, text_button->y + 5, text_button->width - 12, FONT_NORMAL_BLACK, 0);
 
-    text_draw_multiline(translation_for(TR_IMPERIUM_SEND_HINT), 56, 300, 528, 0, FONT_NORMAL_BLACK, 0);
+    text_draw_multiline(translation_for(TR_IMPERIUM_SEND_HINT), 56, 318, 528, 0, FONT_NORMAL_BLACK, 0);
 
     const generic_button *send = &buttons[BUTTON_SEND - 1];
     button_border_draw(send->x, send->y, send->width, send->height, data.focus_button_id == BUTTON_SEND);
@@ -295,6 +301,15 @@ static void button_amount(const generic_button *button)
             money = treasury - treasury % MONEY_STEP;
         }
         data.shipment.money = money < 0 ? 0 : money;
+        return;
+    }
+    if (row == ROW_SOLDIERS) {
+        int soldiers = data.shipment.soldiers + direction;
+        int available = imperium_realm_available_soldiers();
+        if (soldiers > available) {
+            soldiers = available;
+        }
+        data.shipment.soldiers = soldiers < 0 ? 0 : soldiers;
         return;
     }
     int slot = row - ROW_GOODS_1;
