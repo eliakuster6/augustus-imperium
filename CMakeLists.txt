@@ -248,6 +248,7 @@ set(PLATFORM_FILES
     ${PROJECT_SOURCE_DIR}/src/platform/arguments.c
     ${PROJECT_SOURCE_DIR}/src/platform/crash_handler.c
     ${PROJECT_SOURCE_DIR}/src/platform/file_manager.c
+    ${PROJECT_SOURCE_DIR}/src/platform/folder_dialog_windows.c
     ${PROJECT_SOURCE_DIR}/src/platform/icon.c
     ${PROJECT_SOURCE_DIR}/src/platform/log.c
     ${PROJECT_SOURCE_DIR}/src/platform/prefs.c
@@ -767,6 +768,7 @@ set(WINDOW_FILES
     ${PROJECT_SOURCE_DIR}/src/window/select_list.c
     ${PROJECT_SOURCE_DIR}/src/window/set_salary.c
     ${PROJECT_SOURCE_DIR}/src/window/imperium_menu.c
+    ${PROJECT_SOURCE_DIR}/src/window/imperium_realm_list.c
     ${PROJECT_SOURCE_DIR}/src/window/imperium_provinces.c
     ${PROJECT_SOURCE_DIR}/src/window/imperium_random_map.c
     ${PROJECT_SOURCE_DIR}/src/window/imperium_realm.c
@@ -1184,7 +1186,7 @@ else()
     endif()
 
     if(WIN32)
-       target_link_libraries(${SHORT_NAME} dbghelp shlwapi)
+       target_link_libraries(${SHORT_NAME} dbghelp shlwapi ole32 shell32)
     endif()
 
     if(UNIX AND NOT APPLE)

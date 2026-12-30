@@ -404,14 +404,14 @@ void window_imperium_shared_with_player_name(void (*then)(void))
         player_name_entered);
 }
 
-const char *window_imperium_shared_select_folder(void)
+const char *window_imperium_shared_select_folder(translation_key title_key)
 {
     if (!system_supports_select_folder_dialog()) {
         window_plain_message_dialog_show(TR_IMPERIUM_SHARED_TITLE, TR_IMPERIUM_SHARED_NO_DIALOG, 1);
         return 0;
     }
     char title[256];
-    encoding_to_utf8(translation_for(TR_IMPERIUM_SHARED_SELECT_FOLDER), title, sizeof(title), 0);
+    encoding_to_utf8(translation_for(title_key), title, sizeof(title), 0);
     const char *folder = system_show_select_folder_dialog(title, 0);
     return folder && *folder ? folder : 0;
 }
