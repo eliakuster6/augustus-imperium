@@ -471,17 +471,8 @@ void figure_labor_seeker_action(figure *f)
 
 void figure_market_trader_action(figure *f)
 {
-    f->terrain_usage = TERRAIN_USAGE_ROADS;
-    f->use_cross_country = 0;
-    f->max_roam_length = 384;
-    building *market = building_get(f->building_id);
-    if (market->state != BUILDING_STATE_IN_USE || market->figure_id != f->id) {
-        f->state = FIGURE_STATE_DEAD;
-    }
-    figure_image_increase_offset(f, 12);
-
-    roamer_action(f, 1);
-    figure_image_update(f, image_group(GROUP_FIGURE_MARKET_LADY));
+    // Imperium: markets hand out their goods without a roaming trader, traders from older saves leave
+    f->state = FIGURE_STATE_DEAD;
 }
 
 void figure_tax_collector_action(figure *f)

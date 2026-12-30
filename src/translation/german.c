@@ -2666,6 +2666,12 @@ static translation_string all_strings[] = {
     {TR_IMPERIUM_SHARE_OK, "Das Reich liegt jetzt im gewählten Ordner. Geben Sie diesen Ordner in Ihrem Cloud-Dienst (Dropbox, Google Drive, OneDrive) für Ihre Mitspieler frei. Diese öffnen ihn im Imperium-Menü über „Gemeinsames Reich öffnen“."},
     {TR_IMPERIUM_SHARE_FOLDER_IN_USE, "In diesem Ordner liegt schon ein Reich. Bitte wählen Sie einen leeren Ordner."},
     {TR_IMPERIUM_SHARE_FAILED, "Das Reich konnte nicht in den Ordner kopiert werden."},
+    {TR_IMPERIUM_MARKET_SUPPLIES, "Versorgt "},
+    {TR_IMPERIUM_MARKET_HOUSES_NEED_COVERED, "Häuser, Bedarf gedeckt: "},
+    {TR_IMPERIUM_MARKET_MODE, "Verteilung:"},
+    {TR_IMPERIUM_MARKET_MODE_EVEN, "Gleichmäßig"},
+    {TR_IMPERIUM_MARKET_MODE_BY_LEVEL, "Nach Hausstufe"},
+    {TR_IMPERIUM_MARKET_MODE_TOOLTIP, "Klicken Sie, um zu ändern, wie der Markt seine Waren auf die Häuser im Umkreis von 40 Feldern verteilt. Gleichmäßig: Reicht der Vorrat nicht, bekommt jedes Haus denselben Anteil dessen, was ihm fehlt. Nach Hausstufe: Die vornehmsten Häuser werden zuerst gefüllt, der Rest geht an die nächste Stufe."},
 };
 
 void translation_german(const translation_string **strings, int *num_strings)

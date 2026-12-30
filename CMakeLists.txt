@@ -360,6 +360,7 @@ set(BUILDING_FILES
     ${PROJECT_SOURCE_DIR}/src/building/list.c
     ${PROJECT_SOURCE_DIR}/src/building/maintenance.c
     ${PROJECT_SOURCE_DIR}/src/building/market.c
+    ${PROJECT_SOURCE_DIR}/src/building/market_share.c
     ${PROJECT_SOURCE_DIR}/src/building/menu.c
     ${PROJECT_SOURCE_DIR}/src/building/mess_hall.c
     ${PROJECT_SOURCE_DIR}/src/building/monument.c

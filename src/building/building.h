@@ -217,6 +217,7 @@ typedef struct building {
     uint8_t cooldown_advanced_sentiment;
     uint8_t workforce_percentage; // Imperium: chosen workforce in percent of the normal laborers, 0 = 100 %
     unsigned int second_worker_figure_id; // Imperium: second cart pusher of granaries and warehouses
+    uint8_t market_distribution_mode; // Imperium: how a market shares its stock, see market_distribution_mode
     short resources[RESOURCE_MAX];
     unsigned char accepted_goods[RESOURCE_MAX];
 } building;
