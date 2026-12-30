@@ -10,6 +10,7 @@ Jede Änderung muss für beide Plattformen gelten, nie nur für eine.
 - CI (`.github/workflows/main.yml`) baut immer **Windows MinGW x64** und **macOS**. Keinen der beiden Builds entfernen oder überspringen.
 - Packaging-Änderungen gelten für beide: Windows-Zip (`.ci_scripts/build_upload.ps1`) und Mac-DMG (`.ci_scripts/run_build.sh`). Was in einem Paket liegt (Assets, Karten, Handbuch), liegt auch im anderen.
 - Der Release `latest` enthält immer beide Dateien: `augustus-imperium-windows-x64.zip` und `augustus-imperium-mac.dmg`.
+- Das Update-Skript gibt es für beide: `res/update/Augustus-aktualisieren.command` (Mac, liegt im DMG) und `res/update/Augustus-aktualisieren.bat` + `augustus-update.ps1` (Windows, liegen im Zip). Änderungen am einen immer auch im anderen nachziehen.
 - Merge erst, wenn beide Builds grün sind.
 
 ## GitHub

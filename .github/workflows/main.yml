@@ -203,6 +203,9 @@ jobs:
           Falls macOS meldet, die App sei „beschädigt“, einmal im Terminal ausführen:
           \`xattr -cr /Applications/augustus.app\`
 
+          **Updates:** Im Download liegt das Update-Skript (Mac: \`Augustus-aktualisieren.command\`, Windows: \`Augustus-aktualisieren.bat\` im Augustus-Ordner).
+          Doppelklicken, dann lädt es die neueste Version und ersetzt die alte. Ein GitHub-Konto ist nicht nötig.
+
           Die Originaldateien von Caesar 3 werden weiterhin benötigt.
           NOTES
           git_sha="$GITHUB_SHA"
