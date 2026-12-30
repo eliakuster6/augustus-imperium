@@ -30,6 +30,7 @@ static void button_all_legions_return_to_fort(const generic_button *button);
 static void button_layout(const generic_button *button);
 static void button_priority(const generic_button *button);
 static void button_delivery(const generic_button *button);
+static void button_specialization(const generic_button *button);
 
 static generic_button layout_buttons[] = {
     {19, 179, 84, 84, button_layout},
@@ -53,6 +54,13 @@ static generic_button delivery_buttons[] = {
     {0, 0, 52, 52, button_delivery},
 };
 
+// Imperium: retrain the legion as triarii / slingers and back
+#define SPECIALIZATION_BUTTON_X 325
+#define SPECIALIZATION_BUTTON_Y 96
+static generic_button specialization_buttons[] = {
+    {0, 0, 123, 20, button_specialization},
+};
+
 static generic_button return_buttons[] = {
     {0, 0, 185, 32, button_return_to_fort},
     {189, 0, 185, 32, button_all_legions_return_to_fort},
@@ -63,9 +71,17 @@ static struct {
     unsigned int focus_priority_button_id;
     unsigned int focus_delivery_button_id;
     unsigned int return_button_id;
+    unsigned int specialization_button_id;
     int building_id;
     building_info_context *context_for_callback;
 } data;
+
+// Imperium: legions retrain only at their fort
+static int can_change_specialization(const formation *m)
+{
+    return m->num_figures && m->is_at_fort && !m->in_distant_battle &&
+        formation_legion_specialization_available(m) != LEGION_SPEC_NONE;
+}
 
 static void draw_priority_buttons(int x, int y, unsigned int buttons, int building_id)
 {
@@ -395,6 +411,25 @@ void window_building_draw_legion_info(building_info_context *c)
     // military training
     lang_text_draw(138, 25, c->x_offset + 100, c->y_offset + 100, FONT_NORMAL_BLACK);
     lang_text_draw(18, m->has_military_training, c->x_offset + 290, c->y_offset + 100, FONT_NORMAL_BLACK);
+    // Imperium: specialization
+    if (m->specialization != LEGION_SPEC_NONE) {
+        text_draw(translation_for(TR_IMPERIUM_SPEC_TRIARII + m->specialization - LEGION_SPEC_TRIARII),
+            c->x_offset + SPECIALIZATION_BUTTON_X, c->y_offset + 60, FONT_NORMAL_BLACK, 0);
+    }
+    if (can_change_specialization(m)) {
+        translation_key label;
+        if (m->specialization != LEGION_SPEC_NONE) {
+            label = m->figure_type == FIGURE_FORT_LEGIONARY ?
+                TR_IMPERIUM_SPEC_TO_LEGIONARIES : TR_IMPERIUM_SPEC_TO_JAVELINS;
+        } else {
+            label = formation_legion_specialization_available(m) == LEGION_SPEC_TRIARII ?
+                TR_IMPERIUM_SPEC_TO_TRIARII : TR_IMPERIUM_SPEC_TO_SLINGERS;
+        }
+        button_border_draw(c->x_offset + SPECIALIZATION_BUTTON_X, c->y_offset + SPECIALIZATION_BUTTON_Y,
+            specialization_buttons[0].width, specialization_buttons[0].height, data.specialization_button_id == 1);
+        text_draw_centered(translation_for(label), c->x_offset + SPECIALIZATION_BUTTON_X,
+            c->y_offset + SPECIALIZATION_BUTTON_Y + 5, specialization_buttons[0].width, FONT_NORMAL_BLACK, 0);
+    }
     // morale
     if (m->cursed_by_mars) {
         lang_text_draw(138, 59, c->x_offset + 100, c->y_offset + 120, FONT_NORMAL_BLACK);
@@ -635,6 +670,12 @@ int window_building_handle_mouse_legion_info(const mouse *m, building_info_conte
             data.focus_button_id = 0;
         }
     }
+    if (!handled && can_change_specialization(formation_get(c->formation_id))) {
+        handled = generic_buttons_handle_mouse(m, c->x_offset + SPECIALIZATION_BUTTON_X,
+            c->y_offset + SPECIALIZATION_BUTTON_Y, specialization_buttons, 1, &data.specialization_button_id);
+    } else {
+        data.specialization_button_id = 0;
+    }
     if (!handled) {
         handled = generic_buttons_handle_mouse(m, c->x_offset + 44,
             c->y_offset + 2 + BLOCK_SIZE * c->height_blocks - 47, return_buttons, 2, &data.return_button_id);
@@ -828,4 +869,15 @@ void window_building_draw_armoury(building_info_context *c)
     inner_panel_draw(c->x_offset + 16, c->y_offset + 136, c->width_blocks - 2, 4);
     window_building_draw_employment(c, 140);
     window_building_draw_risks(c, c->x_offset + c->width_blocks * BLOCK_SIZE - 76, c->y_offset + 144);
+}
+
+static void button_specialization(const generic_button *button)
+{
+    building_info_context *c = data.context_for_callback;
+    formation *m = formation_get(c->formation_id);
+    formation_legion_toggle_specialization(m);
+    if (m->figure_type == FIGURE_FORT_LEGIONARY) {
+        c->formation_types = m->has_military_training ? 4 : 3;
+    }
+    window_request_refresh();
 }

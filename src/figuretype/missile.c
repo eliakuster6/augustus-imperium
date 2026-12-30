@@ -153,8 +153,11 @@ static void missile_hit_target(figure *f, int target_id, figure_type legionary_t
         damage_inflicted -= 4;
     }
     // Imperium: missiles hurt foot soldiers and large animals more
-    damage_inflicted += combat_class_missile_modifier(combat_class_for(target->type, 0),
-        m->is_legion, m->layout, m->is_halted);
+    damage_inflicted += combat_class_missile_modifier(
+        combat_class_for(target->type, m->is_legion ? m->specialization : 0), m->is_legion, m->layout, m->is_halted);
+    if (shooter_formation->is_legion) {
+        damage_inflicted += combat_class_specialization_missile_modifier(shooter_formation->specialization);
+    }
     if (damage_inflicted < 0) {
         damage_inflicted = 0;
     }

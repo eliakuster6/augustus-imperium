@@ -52,4 +52,25 @@ int combat_class_missile_modifier(combat_class target, int target_is_legion, int
  */
 int combat_class_missile_protected(int target_is_legionary, int layout, int is_halted);
 
+/**
+ * The specialization (legion_specialization) a legion of the given type can train for, LEGION_SPEC_NONE if none
+ */
+int combat_class_specialization_available(figure_type legion_type);
+
+/**
+ * Melee attack modifier of a specialized legion
+ */
+int combat_class_specialization_attack_modifier(int specialization);
+
+/**
+ * Extra missile damage of a specialized legion
+ */
+int combat_class_specialization_missile_modifier(int specialization);
+
+/**
+ * Missile range of a specialized legion
+ * @param range The range of the unspecialized legion
+ */
+int combat_class_specialization_missile_range(int specialization, int range);
+
 #endif // FIGURE_COMBAT_CLASS_H

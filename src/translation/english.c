@@ -2647,6 +2647,12 @@ static translation_string all_strings[] = {
     {TR_FIGURE_ENEMY_SHIELD_WALL, "Shield wall warrior"},
     {TR_FIGURE_ENEMY_CATAPHRACT, "Cataphract"},
     {TR_FIGURE_ENEMY_SLINGER, "Slinger"},
+    {TR_IMPERIUM_SPEC_TRIARII, "Triarii"},
+    {TR_IMPERIUM_SPEC_SLINGERS, "Slingers"},
+    {TR_IMPERIUM_SPEC_TO_TRIARII, "To triarii"},
+    {TR_IMPERIUM_SPEC_TO_SLINGERS, "To slingers"},
+    {TR_IMPERIUM_SPEC_TO_LEGIONARIES, "To legionaries"},
+    {TR_IMPERIUM_SPEC_TO_JAVELINS, "To javelins"},
 };
 
 void translation_english(const translation_string **strings, int *num_strings)
