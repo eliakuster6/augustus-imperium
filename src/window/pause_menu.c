@@ -5,6 +5,7 @@
 #include "core/lang.h"
 #include "game/campaign.h"
 #include "game/file.h"
+#include "game/imperium/realm.h"
 #include "game/settings.h"
 #include "game/state.h"
 #include "game/system.h"
@@ -108,6 +109,7 @@ static void replay_map_confirmed(int confirmed, int checked)
 static void main_menu_confirmed(int confirmed, int checked)
 {
     if (confirmed) {
+        imperium_realm_leave_city();
         building_construction_clear_type();
         game_undo_disable();
         game_state_reset_overlay();

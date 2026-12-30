@@ -47,6 +47,11 @@
 #define SHOW_FOLDER_SELECT_DIALOG
 #endif
 
+// Imperium: the shared realm folder is chosen with tinyfiledialogs on Windows and macOS
+#if defined(USE_TINYFILEDIALOGS) || defined(_WIN32) || (defined(__APPLE__) && !defined(__IOS__))
+#define HAS_TINYFILEDIALOGS
+#endif
+
 #define INTPTR(d) (*(int*)(d))
 
 enum {
@@ -82,7 +87,7 @@ static void post_event(int code)
 
 int system_supports_select_folder_dialog(void)
 {
-#ifdef USE_TINYFILEDIALOGS
+#ifdef HAS_TINYFILEDIALOGS
     return 1;
 #else
     return 0;
@@ -91,7 +96,7 @@ int system_supports_select_folder_dialog(void)
 
 const char *system_show_select_folder_dialog(const char *title, const char *default_path)
 {
-#ifdef USE_TINYFILEDIALOGS
+#ifdef HAS_TINYFILEDIALOGS
     return tinyfd_selectFolderDialog(title, default_path);
 #else
     return 0;
