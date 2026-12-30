@@ -7,6 +7,7 @@
 #include "city/warning.h"
 #include "core/calc.h"
 #include "core/random.h"
+#include "figure/combat_class.h"
 #include "figure/enemy_army.h"
 #include "figure/figure.h"
 #include "figure/route.h"
@@ -633,4 +634,27 @@ int formation_legion_general_defense_bonus(const formation *m)
 int formation_legion_general_morale_bonus(const formation *m)
 {
     return m->general_trait == GENERAL_TRAIT_INSPIRING ? 5 * formation_legion_general_rank(m) : 0;
+}
+
+int formation_legion_specialization_available(const formation *m)
+{
+    return combat_class_specialization_available(m->figure_type);
+}
+
+void formation_legion_toggle_specialization(formation *m)
+{
+    int available = formation_legion_specialization_available(m);
+    if (available == LEGION_SPEC_NONE) {
+        return;
+    }
+    m->specialization = m->specialization == available ? LEGION_SPEC_NONE : available;
+    // retraining: the legion loses its military training and starts with the morale of a new legion
+    m->has_military_training = 0;
+    if (m->morale > 50) {
+        m->morale = 50;
+    }
+    if (m->layout == FORMATION_COLUMN && m->figure_type == FIGURE_FORT_LEGIONARY) {
+        // the tortoise needs military training
+        formation_legion_change_layout(m, FORMATION_DOUBLE_LINE_1);
+    }
 }

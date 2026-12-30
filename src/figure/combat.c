@@ -104,8 +104,10 @@ static void hit_opponent(figure *f)
     figure_attack = formation_legion_equipment_adjust_attack(m, figure_attack);
     figure_attack += formation_legion_general_attack_bonus(m, opponent);
     // Imperium: strengths and weaknesses of the unit classes and the attacker's formation
-    combat_class attacker_class = combat_class_for(f->type, 0);
-    combat_class defender_class = combat_class_for(opponent->type, 0);
+    combat_class attacker_class = combat_class_for(f->type, m->is_legion ? m->specialization : 0);
+    combat_class defender_class = combat_class_for(opponent->type,
+        opponent_formation->is_legion ? opponent_formation->specialization : 0);
+    figure_attack += m->is_legion ? combat_class_specialization_attack_modifier(m->specialization) : 0;
     figure_attack += combat_class_melee_modifier(attacker_class, defender_class);
     figure_attack += combat_class_formation_attack_modifier(m->is_legion, m->layout, m->is_halted,
         defender_class, formation_has_low_morale(opponent_formation));

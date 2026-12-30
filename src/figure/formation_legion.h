@@ -109,4 +109,14 @@ int formation_legion_general_defense_bonus(const formation *m);
  */
 int formation_legion_general_morale_bonus(const formation *m);
 
+/**
+ * Imperium: the specialization (legion_specialization) the legion can train for, LEGION_SPEC_NONE if none
+ */
+int formation_legion_specialization_available(const formation *m);
+
+/**
+ * Imperium: switches between the normal unit and the specialization. Resets military training.
+ */
+void formation_legion_toggle_specialization(formation *m);
+
 #endif // FIGURE_FORMATION_LEGION_H

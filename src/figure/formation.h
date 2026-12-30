@@ -16,6 +16,14 @@
 // Imperium: legion equipment (supply). 100 = fully equipped.
 #define LEGION_EQUIPMENT_MAX 100
 
+// Imperium: a fort can train its legion as a special unit
+typedef enum {
+    LEGION_SPEC_NONE = 0,
+    LEGION_SPEC_TRIARII = 1, /**< legionary fort: spearmen */
+    LEGION_SPEC_SLINGERS = 2, /**< javelin fort: slingers */
+    LEGION_SPEC_MAX
+} legion_specialization;
+
 // Imperium: legion generals
 typedef enum {
     GENERAL_TRAIT_TACTICIAN = 0,
@@ -142,6 +150,7 @@ typedef struct {
     int general_name_id; /**< Imperium: general of the legion, 1-based index into the name list, 0 = none */
     int general_trait; /**< Imperium: general_trait */
     int general_experience; /**< Imperium: combat hits under this general */
+    int specialization; /**< Imperium: legion_specialization */
 
     /* Enemy-related */
     int enemy_type;
