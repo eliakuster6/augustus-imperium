@@ -416,8 +416,12 @@ static void reply_state(void)
     if (city_is_loaded()) {
         const map_tile *entry = city_map_entry_point();
         const map_tile *exit = city_map_exit_point();
-        json_raw(",\"map\":{\"width\":%d,\"height\":%d,\"entry\":{\"x\":%d,\"y\":%d},\"exit\":{\"x\":%d,\"y\":%d}}",
-            map_grid_width(), map_grid_height(), entry->x, entry->y, exit->x, exit->y);
+        const map_tile *entry_flag = city_map_entry_flag();
+        const map_tile *exit_flag = city_map_exit_flag();
+        json_raw(",\"map\":{\"width\":%d,\"height\":%d,\"entry\":{\"x\":%d,\"y\":%d},\"exit\":{\"x\":%d,\"y\":%d}"
+            ",\"entry_flag\":{\"x\":%d,\"y\":%d},\"exit_flag\":{\"x\":%d,\"y\":%d}}",
+            map_grid_width(), map_grid_height(), entry->x, entry->y, exit->x, exit->y,
+            entry_flag->x, entry_flag->y, exit_flag->x, exit_flag->y);
         json_raw(",\"treasury\":%d,\"population\":%d", city_finance_treasury(), city_population());
         json_raw(",\"labor\":{\"workers_employed\":%d,\"workers_needed\":%d,\"unemployed\":%d,"
             "\"unemployment_percent\":%d,\"wages\":%d}",
