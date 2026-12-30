@@ -8,6 +8,7 @@
 #include "figure/formation.h"
 #include "game/campaign.h"
 #include "game/difficulty.h"
+#include "game/imperium/raid.h"
 #include "game/time.h"
 #include "scenario/property.h"
 #include "scenario/invasion.h"
@@ -105,6 +106,10 @@ static void update_debt_state(void)
 
 static void process_caesar_invasion(void)
 {
+    if (imperium_raid_mutiny_active()) {
+        // Imperium: mutinous praetorians are not Caesar's punitive army
+        return;
+    }
     if (city_data.figure.imperial_soldiers && !cheated_invasion) {
         // caesar invasion in progress
         city_data.emperor.invasion.duration_day_countdown--;
@@ -412,8 +417,16 @@ int city_emperor_donate_amount(void)
     return city_data.emperor.donate_amount;
 }
 
+int city_emperor_caesar_army_coming(void)
+{
+    return city_data.emperor.invasion.days_until_invasion > 0;
+}
+
 void city_emperor_mark_soldier_killed(void)
 {
+    if (imperium_raid_mutiny_active()) {
+        return; // Imperium: a fallen mutineer does not count against Caesar's army
+    }
     city_data.emperor.invasion.soldiers_killed++;
 }
 
