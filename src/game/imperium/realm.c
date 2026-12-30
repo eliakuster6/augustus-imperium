@@ -785,7 +785,8 @@ int imperium_realm_start_new(void)
     rome->seed = (uint32_t) time(0);
     rome->status = IMPERIUM_CITY_CAPITAL;
 
-    if (!imperium_random_map_start(rome->terrain, rome->size, rome->seed, IMPERIUM_START_YEAR, ENEMY_0_BARBARIAN)) {
+    if (!imperium_random_map_start(rome->terrain, rome->size, rome->seed, 0, IMPERIUM_START_YEAR,
+        ENEMY_0_BARBARIAN)) {
         return 0;
     }
     mark_current_game(realm_id, rome);
@@ -999,6 +1000,13 @@ static int found_city(imperium_region region, int cost, int settlers, imperium_c
         return 0;
     }
     int start_year = game_time_year();
+    // every city of a terrain gets the next landscape variant, so that no two look alike
+    int variant = 0;
+    for (int i = 0; i < data.realm.num_cities; i++) {
+        if (data.realm.cities[i].terrain == imperium_region_terrain(region)) {
+            variant++;
+        }
+    }
 
     imperium_city *outpost = &data.realm.cities[data.realm.num_cities++];
     memset(outpost, 0, sizeof(imperium_city));
@@ -1012,7 +1020,7 @@ static int found_city(imperium_region region, int cost, int settlers, imperium_c
     outpost->founded_year = start_year;
 
     int realm_id = data.realm.id;
-    if (!imperium_random_map_start(outpost->terrain, outpost->size, outpost->seed, start_year,
+    if (!imperium_random_map_start(outpost->terrain, outpost->size, outpost->seed, variant, start_year,
         imperium_region_enemy(region))) {
         log_error("Imperium: unable to found the outpost", 0, region);
         data.realm.num_cities--;

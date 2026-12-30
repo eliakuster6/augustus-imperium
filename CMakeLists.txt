@@ -471,7 +471,9 @@ set(GAME_FILES
     ${PROJECT_SOURCE_DIR}/src/game/campaign/player_data.c
     ${PROJECT_SOURCE_DIR}/src/game/campaign/provinces.c
     ${PROJECT_SOURCE_DIR}/src/game/campaign/xml.c
+    ${PROJECT_SOURCE_DIR}/src/game/imperium/map_blueprints.c
     ${PROJECT_SOURCE_DIR}/src/game/imperium/map_generator.c
+    ${PROJECT_SOURCE_DIR}/src/game/imperium/map_noise.c
     ${PROJECT_SOURCE_DIR}/src/game/imperium/outpost.c
     ${PROJECT_SOURCE_DIR}/src/game/imperium/raid.c
     ${PROJECT_SOURCE_DIR}/src/game/imperium/raid_rules.c
