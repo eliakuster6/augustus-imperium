@@ -167,7 +167,37 @@ Files to touch: `src/game/imperium/inbox.c`, `src/window/imperium_send.c`, `src/
 ## Progress
 | Phase | Status |
 | --- | --- |
-| 1 Geteiltes Reich mit Sperren | PR offen |
-| 2 Provinzen und Tribut | PR offen |
-| 3 Lieferungen und Nachrichten | PR offen |
-| 4 Militärhilfe | PR offen |
+| 1 Geteiltes Reich mit Sperren | gemergt (PR #21) |
+| 2 Provinzen und Tribut | gemergt (PR #22) |
+| 3 Lieferungen und Nachrichten | gemergt (PR #23) |
+| 4 Militärhilfe | PR #24 landete im Phase-3-Branch, darum mit dem Abschluss-PR auf master |
+
+## Ausführungsprotokoll (2026-12-30)
+
+**Ausgeliefert**
+- PR #21: `shared_realm.c` (Dateien, Sperren mit Herzschlag, atomares Schreiben), geteiltes Reich in `realm.c`,
+  Fenster „Gemeinsames Reich“ (`imperium_shared.c`), „Reich teilen“ im Reich-Fenster, Ordnerauswahl über tinyfiledialogs.
+- PR #22: Lieferungen der Provinzen geteilt durch die Spieler online, Krisen nur in freien Städten über das Postfach.
+- PR #23: Fenster „Lieferung schicken“ (`imperium_send.c`): Geld, bis zu 3 Waren, Nachrichten an Spieler; Ankunftsfenster.
+- Phase 4 (Abschluss-PR): Soldaten schicken, Ankunft wie Veteranen.
+
+**Abweichungen vom Plan**
+- Keine 3-s-Wartezeit und keine `claims/`-Dateien: Prüfung alle 5 s, Sperre der neuen Stadt ist der Regionsanspruch.
+- Spielername und Ordnerliste in `shared.txt` statt Konfiguration.
+- Alle PRs nach Wunsch Elia ohne Spieltest; #22 und #23 hat Elia selbst gemergt, Wunsch: weniger PRs.
+
+**Verifikation**
+- Jede Phase lokal mit `zig cc -fsyntax-only -Wall -Wextra` für Linux, Windows und macOS ohne neue Warnungen.
+- CI: #21 Windows und macOS grün; #22/#23 wurden vor Ende der CI gemergt, der master-Build danach ist massgeblich.
+
+**Spieltest-Liste (offen)**
+1. „Reich teilen“ mit Spielername in leeren Cloud-Ordner; Meldung erscheint, `realm.xml`, `cities/`, `locks/` liegen im Ordner.
+2. Zweiter Rechner: „Gemeinsames Reich öffnen“, Stadt des ersten Spielers zeigt „Besetzt: Name“.
+3. Erster Spieler wechselt die Stadt: der zweite kann sie mit dem neuen Stand öffnen.
+4. Spiel hart beenden: nach 5 Minuten ist die Stadt frei, „Sperre aufheben“ wirkt sofort.
+5. Zwei Spieler online: Lieferung aus dem Reich halbiert sich.
+6. Lieferung schicken (Geld, Ware, Soldaten): verschwindet sofort, kommt in der Zielstadt im nächsten Monat an, Fenster „Eine Lieferung ist eingetroffen“.
+7. Nachricht an Mitspieler erscheint bei ihm in irgendeiner Stadt.
+
+**Offen für später**
+- Echte Probe mit Dropbox/Google Drive/OneDrive (Verzögerung beim Abgleich).
