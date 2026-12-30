@@ -173,3 +173,29 @@ int combat_class_specialization_missile_range(int specialization, int range)
 {
     return specialization == LEGION_SPEC_SLINGERS ? 8 : range;
 }
+
+translation_key combat_class_text(combat_class c)
+{
+    if (!valid_class(c)) {
+        return 0;
+    }
+    return TR_IMPERIUM_CLASS_FOOT + c - COMBAT_CLASS_FOOT;
+}
+
+translation_key combat_class_formation_text(int layout)
+{
+    switch (layout) {
+        case FORMATION_SINGLE_LINE_1:
+        case FORMATION_SINGLE_LINE_2:
+            return TR_IMPERIUM_FORMATION_LINE;
+        case FORMATION_DOUBLE_LINE_1:
+        case FORMATION_DOUBLE_LINE_2:
+            return TR_IMPERIUM_FORMATION_DOUBLE_LINE;
+        case FORMATION_COLUMN:
+            return TR_IMPERIUM_FORMATION_TORTOISE;
+        case FORMATION_MOP_UP:
+            return TR_IMPERIUM_FORMATION_MOP_UP;
+        default:
+            return 0;
+    }
+}

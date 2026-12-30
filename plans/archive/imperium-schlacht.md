@@ -87,3 +87,28 @@ sounds, figure info window, targeting).
 ## Left to the builder
 Exact numbers (start from the values above), how slingers' shorter range is implemented, which nation
 gets which new enemy, wording of the texts.
+
+## Execution record
+- Phase 1 (PR #26): `src/figure/combat_class.c` with the classes, the melee matrix, formation and missile modifiers.
+  The in-game tortoise is `FORMATION_COLUMN` (button 2, needs training). `FORMATION_TORTOISE` can never be chosen by
+  legionaries, so all tortoise rules (missile protection, −3 attack) sit on `FORMATION_COLUMN`.
+- Phase 2: enemy types 100–102 in `src/figure/enemy_variant.c`. They keep their own type (own combat values) and call the
+  action function of a look-alike of their nation, because enemy sprites are chosen by nation only. Slingers' punch is
+  their fire rate (`missile_delay` 50): missile damage comes from the missile type, not the shooter.
+- Phase 3: specialization in the formation's former reserved save byte. Retraining only at the fort, resets training,
+  caps morale at 50, a tortoise falls back to double line.
+- Phase 4: legion window grows to 28 blocks; two lines (formation, unit class) at the bottom. Enemy info shows kind and
+  class.
+- Final review: shield wall speed was set after movement (fixed). Deferred: fallback comment in `enemy_variant.c`,
+  class modifiers after the low-morale cut, no class line for Caesar's soldiers and gladiators, cataphract idle frame,
+  slinger `missile_attack_value` unused, no size check for the portrait table.
+
+## Playtest list (open)
+1. Legion in double line against Celt chariots; javelins in single line against Goth riders and cataphracts (flank).
+2. Trained legion in tortoise (button 2) under Pergamum archers and slingers: almost no losses; weaker in melee.
+3. Barbarian, Gaul and Greek armies contain slow shield wall warriors with the right sprites and portrait.
+4. Goths and Egyptians bring cataphracts (horse and camel look), Numidians, Pergamum and Seleucids bring slingers.
+5. Legionary fort → "Zu Triariern" in the legion window: name shown, training reset; triarii beat cataphracts.
+6. Javelin fort → slingers: shorter range (8), more damage.
+7. The button and the two lines fit the window (German and English); on 600 px screens the lines are hidden.
+8. An old save loads; legions have no specialization.

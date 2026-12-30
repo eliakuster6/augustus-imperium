@@ -2700,6 +2700,15 @@ static translation_string all_strings[] = {
     {TR_IMPERIUM_SPEC_TO_SLINGERS, "Zu Schleuderern"},
     {TR_IMPERIUM_SPEC_TO_LEGIONARIES, "Zu Legionären"},
     {TR_IMPERIUM_SPEC_TO_JAVELINS, "Zu Speerwerfern"},
+    {TR_IMPERIUM_CLASS_FOOT, "Fussvolk: stark gegen Speere; schwach: Elefanten, Geschosse"},
+    {TR_IMPERIUM_CLASS_SPEAR, "Speere: stark gegen Reiter, Elefanten; schwach: Fussvolk"},
+    {TR_IMPERIUM_CLASS_CAVALRY, "Reiter: stark gegen Schützen, schwach gegen Speere"},
+    {TR_IMPERIUM_CLASS_RANGED, "Schützen: stark gegen Fussvolk, schwach gegen Reiter"},
+    {TR_IMPERIUM_CLASS_LARGE, "Grosstiere: brechen Linien; schwach: Speere, Geschosse"},
+    {TR_IMPERIUM_FORMATION_LINE, "Linie: gut gegen Fussvolk, offene Flanke gegen Reiter"},
+    {TR_IMPERIUM_FORMATION_DOUBLE_LINE, "Doppellinie: gut gegen Fussvolk, hält Reiter auf"},
+    {TR_IMPERIUM_FORMATION_TORTOISE, "Schildkröte: fast geschossfest, schwach im Nahkampf"},
+    {TR_IMPERIUM_FORMATION_MOP_UP, "Aufräumen: stark gegen fliehende Feinde, schwache Abwehr"},
 };
 
 void translation_german(const translation_string **strings, int *num_strings)
