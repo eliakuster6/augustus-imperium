@@ -60,6 +60,20 @@ void trade_route_reset_traded(int route_id);
 
 int trade_route_limit_reached(int route_id, resource_type resource, int buying);
 
+/** What a route still trades of a resource this year, when there is no limit. */
+#define TRADE_ROUTE_UNLIMITED_AMOUNT 10000
+
+/**
+ * Whether the yearly limits of the trade routes are switched off (Imperium: in every city of a realm).
+ * A route still trades only the resources that have a limit above zero.
+ */
+int trade_route_is_unlimited(void);
+
+/**
+ * How much of a resource a route may still trade this year.
+ */
+int trade_route_remaining(int route_id, resource_type resource, int buying);
+
 void trade_route_save_history(void);
 
 void trade_routes_save_state(buffer *trade_routes);

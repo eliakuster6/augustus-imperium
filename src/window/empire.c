@@ -1103,8 +1103,14 @@ static int measure_trade_row_width(const empire_city *city, int row_type, const 
         int w_max = text_get_number_width(row_type == ROW_TYPE_COSTS ? full->route_resource_cost[r] :
             trade_route_limit(city->route_id, r, row_type == ROW_TYPE_BUYS), '\0', "", FONT_NORMAL_GREEN);
         int segment_width;
+        int unlimited = row_type != ROW_TYPE_COSTS && trade_route_is_unlimited();
+        if (unlimited) {
+            // see draw_trade_row(): only what an open route traded is shown
+            w_max = was_city_open ? text_get_number_width(trade_route_traded(city->route_id, r,
+                row_type == ROW_TYPE_BUYS), '\0', "", FONT_NORMAL_GREEN) : 0;
+        }
 
-        if (was_city_open) {
+        if (was_city_open && !unlimited) {
             // Also need width of current amount and "of" label
             int w_now = text_get_number_width(trade_route_traded(city->route_id, r, row_type == ROW_TYPE_BUYS), '\0', "", FONT_NORMAL_GREEN);
             int w_of = lang_text_get_width(47, 11, FONT_NORMAL_GREEN);
@@ -1659,8 +1665,14 @@ static int draw_trade_row(const empire_city *city, int row_type, int x, int y, c
         int segment_width, text_x;
 
         int resource_cost = full->route_resource_cost[r];
+        // without yearly limits an open route shows only what it traded, a closed one no number at all
+        int unlimited = !is_costs && trade_route_is_unlimited();
+        int single_number = is_costs ? resource_cost : trade_max;
+        if (unlimited) {
+            single_number = is_city_open ? trade_now : -1;
+        }
 
-        if (is_city_open) {
+        if (is_city_open && !unlimited) {
             // Calculate widths
             int w_now = text_get_number_width(trade_now, '\0', "", FONT_NORMAL_GREEN); // '\0' - 0 length suffix.
             int w_max = text_get_number_width(trade_max, '\0', "", FONT_NORMAL_GREEN);
@@ -1674,7 +1686,8 @@ static int draw_trade_row(const empire_city *city, int row_type, int x, int y, c
                 style->seg_space_4 +
                 style->segment_width_adjust;
         } else {
-            int w_max = text_get_number_width(is_costs ? resource_cost : trade_max, '\0', "", FONT_NORMAL_GREEN);
+            int w_max = single_number >= 0 ?
+                text_get_number_width(single_number, '\0', "", FONT_NORMAL_GREEN) : 0;
             segment_width =
                 style->seg_space_0 + RESOURCE_ICON_WIDTH +
                 style->seg_space_1 + w_max +
@@ -1694,14 +1707,14 @@ static int draw_trade_row(const empire_city *city, int row_type, int x, int y, c
         // Draw numeric info
         text_x = x_cursor + style->seg_space_0 + RESOURCE_ICON_WIDTH + style->seg_space_1;
 
-        if (is_city_open) {
+        if (is_city_open && !unlimited) {
             int w_now = text_draw_number(trade_now, '\0', "", text_x, y_cursor, FONT_NORMAL_GREEN, 0);
             int of_x = text_x + w_now + style->seg_space_2;
             int w_of = lang_text_draw(47, 11, of_x, y_cursor, FONT_NORMAL_GREEN);
             int max_x = of_x + w_of + style->seg_space_3;
             text_draw_number(trade_max, '\0', "", max_x, y_cursor, FONT_NORMAL_GREEN, 0);
-        } else {
-            text_draw_number(is_costs ? resource_cost : trade_max, '\0', "", text_x, y_cursor, FONT_NORMAL_GREEN, 0);
+        } else if (single_number >= 0) {
+            text_draw_number(single_number, '\0', "", text_x, y_cursor, FONT_NORMAL_GREEN, 0);
         }
         // Register button and hitbox
         register_resource_button(

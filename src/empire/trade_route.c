@@ -3,6 +3,7 @@
 #include "core/array.h"
 #include "core/log.h"
 #include "empire/city.h"
+#include "game/imperium/empire_map.h"
 #include "game/save_version.h"
 
 #include <string.h>
@@ -271,7 +272,28 @@ void trade_route_reset_traded(int route_id)
 int trade_route_limit_reached(int route_id, resource_type resource, int buying)
 {
     route_resource *route = get_route_resource(route_id, buying);
+    if (route->limit[resource] > 0 && trade_route_is_unlimited()) {
+        return 0;
+    }
     return route->traded[resource] >= route->limit[resource];
+}
+
+int trade_route_is_unlimited(void)
+{
+    return imperium_empire_map_trade_is_unlimited();
+}
+
+int trade_route_remaining(int route_id, resource_type resource, int buying)
+{
+    route_resource *route = get_route_resource(route_id, buying);
+    if (route->limit[resource] <= 0) {
+        return 0;
+    }
+    if (trade_route_is_unlimited()) {
+        return TRADE_ROUTE_UNLIMITED_AMOUNT;
+    }
+    int remaining = route->limit[resource] - route->traded[resource];
+    return remaining > 0 ? remaining : 0;
 }
 
 static int copy_trade_route_array(trade_route_array *dest, const trade_route_array *src)

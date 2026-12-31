@@ -14,6 +14,7 @@
 #include "figure/formation.h"
 #include "game/file.h"
 #include "game/file_io.h"
+#include "game/imperium/empire_map.h"
 #include "game/imperium/outpost.h"
 #include "game/imperium/shared_realm.h"
 #include "game/imperium/war.h"
@@ -816,6 +817,7 @@ int imperium_realm_start_new(const char *name_utf8)
     mark_current_game(realm_id, rome);
     rome->founded_year = game_time_year();
     data.loaded_realm_id = realm_id;
+    imperium_empire_map_sync();
     return imperium_realm_save_current_city();
 }
 
@@ -1057,6 +1059,7 @@ static int found_city(imperium_region region, int cost, int settlers, imperium_c
     if (status == IMPERIUM_CITY_WAR_CAMP) {
         imperium_war_init();
     }
+    imperium_empire_map_sync();
     return imperium_realm_save_current_city();
 }
 
@@ -1221,6 +1224,7 @@ void imperium_realm_on_game_loaded(void)
     }
     if (city) {
         imperium_war_sync_with_realm();
+        imperium_empire_map_sync();
     }
 }
 
@@ -2216,6 +2220,8 @@ imperium_update_result imperium_realm_update(void)
 
 void imperium_realm_update_monthly(void)
 {
+    // in a shared realm other players found cities while this one is played
+    imperium_empire_map_sync();
     if (data.lock.city_id) {
         data.lock.inbox_requested = 1;
         data.lock.save_requested = 1;

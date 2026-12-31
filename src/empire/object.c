@@ -543,6 +543,11 @@ full_empire_object *empire_object_get_new(void)
     return obj;
 }
 
+full_empire_object *empire_object_append(void)
+{
+    return array_advance(objects);
+}
+
 void empire_object_remove(int id)
 {
     array_item(objects, id)->in_use = 0;

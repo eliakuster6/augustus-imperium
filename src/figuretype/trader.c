@@ -335,8 +335,8 @@ static int get_closest_storage(const figure *f, int x, int y, int city_id, map_p
         signed char resource_sell = empire_can_import_resource_from_city(city_id, r) ? 1 : 0;
         signed char resource_buy = empire_can_export_resource_to_city(city_id, r) ? 1 : 0;
         if (resource_sell || resource_buy) {
-            int remaining_sell = trade_route_limit(route_id, r, 0) - trade_route_traded(route_id, r, 0);
-            int remaining_buy = trade_route_limit(route_id, r, 1) - trade_route_traded(route_id, r, 1);
+            int remaining_sell = trade_route_remaining(route_id, r, 0);
+            int remaining_buy = trade_route_remaining(route_id, r, 1);
             if (route_id == 0 && f->type == FIGURE_NATIVE_TRADER) { // no limits for native traders
                 remaining_buy = figure_trade_land_trade_units();
             }

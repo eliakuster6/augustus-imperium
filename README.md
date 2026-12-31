@@ -75,6 +75,12 @@ several realms or open a shared realm. There is no fixed victory goal: play as l
 - **Markets hand out their goods themselves** to every house in range, evenly or by house level. The roaming
   market trader is gone. The market window shows how many houses are supplied.
 - You can choose the **workforce** of production and storage buildings.
+- The **empire map shows your realm**: the city you play sits in its own region (Rome in Italy), the other
+  cities of your realm stand in their regions, and Roman cities you have not won are gone.
+- **Trade between your own cities**: every other city of your realm is a trade partner with an open, free
+  route. It sells what it produces and buys every other good.
+- **Trade has no yearly limits** in a realm, neither with your own cities nor with the foreign trade cities.
+  You can export as much wheat as your caravans carry.
 
 ### Multiplayer through a shared folder
 - **Share realm** puts a realm into a cloud folder (Dropbox, Google Drive, OneDrive). Your fellow players open it
