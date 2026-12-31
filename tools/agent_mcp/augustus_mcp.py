@@ -371,6 +371,25 @@ def advance_ticks(ticks: int = 1, close_messages: bool = True) -> str:
 
 
 @mcp.tool()
+def trade(resource: str = "", mode: str = "", amount: int | None = None) -> str:
+    """Trade settings like the trade advisor. Without arguments: every resource with its status (0 none,
+    1 import, 2 export), stock in loads and whether an open route buys or sells it. With resource (e.g.
+    "pottery") and mode (import, export, none): sets it; amount = loads to keep when exporting or to reach
+    when importing."""
+    command = f"trade {resource} {mode or 'none'}" if resource else "trade"
+    if resource and amount is not None:
+        command += f" {amount}"
+    return result(command)
+
+
+@mcp.tool()
+def open_route(city_id: int) -> str:
+    """Opens the trade route to an empire city (ids from empire) like the empire window's button, paying its
+    cost in money and goods."""
+    return result(f"open_route {city_id}")
+
+
+@mcp.tool()
 def set_tax(percent: int) -> str:
     """Sets the tax rate in percent (0-25), like the finance advisor's buttons. Returns the state with the
     finance overview."""
