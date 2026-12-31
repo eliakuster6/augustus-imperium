@@ -223,7 +223,7 @@ def building(building_id: int) -> str:
 
 @mcp.tool()
 def building_types() -> str:
-    """All building type ids with their names, for use with build."""
+    """All building type ids with their names. build and build_many also accept these names."""
     return result("building_types")
 
 
@@ -234,21 +234,86 @@ def empire() -> str:
     return result("empire")
 
 
-@mcp.tool()
-def build(type_id: int, x: int, y: int, x2: int | None = None, y2: int | None = None) -> str:
-    """Places a building like the player would: x,y is the start tile, x2,y2 the end tile for roads, walls,
-    aqueducts, housing areas, clearing land. Reports cost, money spent, the building at x,y and warnings."""
+_type_cache: dict[str, int] = {}
+
+
+def _normalize(name: str) -> str:
+    return "".join(c for c in name.lower() if c.isalnum())
+
+
+def _type_id(building: str | int) -> int:
+    """Building type id from an id or a name (case and spaces ignored, unique prefixes or parts allowed)."""
+    if isinstance(building, int) or str(building).strip().isdigit():
+        return int(building)
+    if not _type_cache:
+        answer = send("building_types")
+        for entry in answer.get("types", []):
+            _type_cache.setdefault(_normalize(entry["name"]), entry["id"])
+    wanted = _normalize(str(building))
+    if wanted in _type_cache:
+        return _type_cache[wanted]
+    matches = sorted({name for name in _type_cache if name.startswith(wanted)}) or \
+        sorted({name for name in _type_cache if wanted in name})
+    if len(matches) == 1:
+        return _type_cache[matches[0]]
+    if matches:
+        raise GameError(f"building name {building!r} is ambiguous: {', '.join(matches[:15])}")
+    raise GameError(f"unknown building {building!r}; see building_types")
+
+
+def _build(building: str | int, x: int, y: int, x2: int | None, y2: int | None) -> dict:
     x2 = x if x2 is None else x2
     y2 = y if y2 is None else y2
-    return result(f"build {type_id} {x} {y} {x2} {y2}")
+    return send(f"build {_type_id(building)} {x} {y} {x2} {y2}")
 
 
 @mcp.tool()
-def advance_days(days: int = 1) -> str:
+def build(building: str | int, x: int, y: int, x2: int | None = None, y2: int | None = None) -> str:
+    """Places a building like the player would. building: type id or name ("road", "prefecture", "well",
+    "small tent" for housing, ...). x,y is the start tile, x2,y2 the end tile for roads, walls, aqueducts,
+    housing areas, clearing land. Reports cost, money spent, the building at x,y and warnings."""
+    return json.dumps(_build(building, x, y, x2, y2), ensure_ascii=False)
+
+
+@mcp.tool()
+def build_many(builds: list[list[str | int]]) -> str:
+    """Places several buildings in one call. Each entry is [building, x, y] or [building, x, y, x2, y2], e.g.
+    [["road", 0, 57, 5, 66], ["prefecture", 12, 70]]. Returns one short line per entry and the treasury."""
+    lines = []
+    for index, entry in enumerate(builds):
+        try:
+            if len(entry) not in (3, 5):
+                raise GameError("expected [building, x, y] or [building, x, y, x2, y2]")
+            coords = [int(v) for v in entry[1:]]
+            answer = _build(entry[0], *coords, *([None, None] if len(coords) == 2 else []))
+            if not answer.get("ok"):
+                lines.append(f"{index}: {entry} ERROR {answer.get('error')}")
+                continue
+            placed = "placed" if answer.get("placed") else "NOT placed"
+            warnings = "; ".join(answer.get("warnings", []))
+            lines.append(f"{index}: {entry} {placed}, spent {answer.get('spent')}" + (f" ({warnings})" if warnings else ""))
+        except (GameError, ValueError) as exc:
+            lines.append(f"{index}: {entry} ERROR {exc}")
+    state_answer = send("state")
+    lines.append(f"treasury {state_answer.get('treasury')}")
+    return "\n".join(lines)
+
+
+@mcp.tool()
+def advance_days(days: int = 1, close_messages: bool = True) -> str:
     """Runs the simulation for the given number of days as fast as possible (a month has 16 days).
-    Stops early when a window opens (e.g. a message): "ticks" in the answer says how many ran; close the
-    window with press_key("escape") and continue."""
-    return result(f"days {days}")
+    Message pop-ups (fire, hunger, requests, ...) are closed automatically unless close_messages is False;
+    the answer lists every message that arrived meanwhile. If another window opens, the run stops early:
+    "ticks" says how many ran (50 per day)."""
+    return _advance(f"days {days}", close_messages)
+
+
+def _advance(command: str, close_messages: bool) -> str:
+    answer = send(command + (" close" if close_messages else ""))
+    if answer.get("ok"):
+        arrived = sorted(answer.get("messages", []), key=lambda m: m["sequence"])
+        answer["messages"] = [f"{m['sequence']} {m['year']}/{m['month']} {m['title']}" for m in arrived]
+    return json.dumps(answer, ensure_ascii=False)
 
 
 @mcp.tool()
@@ -259,9 +324,78 @@ def set_config(key: str, value: int | None = None) -> str:
 
 
 @mcp.tool()
-def advance_ticks(ticks: int = 1) -> str:
-    """Runs the simulation for the given number of ticks (50 ticks = 1 day)."""
-    return result(f"ticks {ticks}")
+def advance_ticks(ticks: int = 1, close_messages: bool = True) -> str:
+    """Runs the simulation for the given number of ticks (50 ticks = 1 day), see advance_days."""
+    return _advance(f"ticks {ticks}", close_messages)
+
+
+@mcp.tool()
+def messages(since_sequence: int = 0) -> str:
+    """City messages (the message list of the game) newer than since_sequence, oldest first: title, date,
+    params (often a building id or tile offset)."""
+    answer = send(f"messages {since_sequence}")
+    if answer.get("ok"):
+        answer["messages"].sort(key=lambda m: m["sequence"])
+    return json.dumps(answer, ensure_ascii=False)
+
+
+@mcp.tool()
+def figures(type_id: int = 0) -> str:
+    """Walkers alive in the city (id, type, name, tile, action state, home building, destination, cargo).
+    type_id 0 = all."""
+    return result(f"figures {type_id}")
+
+
+@mcp.tool()
+def center_view(x: int, y: int) -> str:
+    """Moves the camera so tile x,y is in the middle of the screen (then take a screenshot)."""
+    return result(f"center {x} {y}")
+
+
+def _count(values) -> dict:
+    counts: dict = {}
+    for value in values:
+        counts[value] = counts.get(value, 0) + 1
+    return dict(sorted(counts.items(), key=lambda item: -item[1]))
+
+
+@mcp.tool()
+def city_summary() -> str:
+    """Compact overview for deciding what to do next: date, money, population, labour, ratings, warnings,
+    houses by type and their needs (no water, no food, high fire or collapse risk), understaffed buildings,
+    stock in granaries and warehouses, farm progress, and the newest messages."""
+    st = send("state")
+    if not st.get("ok"):
+        return json.dumps(st)
+    all_buildings = send("buildings").get("buildings", [])
+    houses = [b for b in all_buildings if "house_level" in b]
+    others = [b for b in all_buildings if "house_level" not in b]
+    summary = {key: st.get(key) for key in ("date", "treasury", "population", "labor", "ratings", "warnings")}
+    summary["houses"] = {
+        "count": len(houses),
+        "population": sum(b["population"] for b in houses),
+        "by_type": _count(b["name"] for b in houses),
+        "no_water_or_well": [b["id"] for b in houses if not b["water"] and not b["well"]],
+        "no_food": [b["id"] for b in houses if not b["foods"]],
+        "fire_risk_over_50": [b["id"] for b in houses if b["fire_risk"] > 50],
+        "collapse_risk_over_50": [b["id"] for b in houses if b["damage_risk"] > 50],
+    }
+    summary["buildings"] = _count(b["name"] for b in others)
+    summary["understaffed"] = [
+        f"{b['id']} {b['name']} {b['workers']}/{b['required_workers']}"
+        for b in others if b["required_workers"] and b["workers"] < b["required_workers"]]
+    summary["at_risk"] = [
+        f"{b['id']} {b['name']} fire {b['fire_risk']} collapse {b['damage_risk']}"
+        for b in others if b["fire_risk"] > 50 or b["damage_risk"] > 50]
+    summary["storage"] = {
+        f"{b['id']} {b['name']}": {"stock": b["resources"], **({"refuses": b["storage"]["not_accepting"]}
+                                                              if b.get("storage", {}).get("not_accepting") else {})}
+        for b in others if "storage" in b}
+    summary["production"] = {f"{b['id']} {b['name']}": b["progress"] for b in others if "progress" in b}
+    recent = send("messages 0").get("messages", [])
+    recent.sort(key=lambda m: m["sequence"])
+    summary["recent_messages"] = [f"{m['sequence']} {m['year']}/{m['month']} {m['title']}" for m in recent[-8:]]
+    return json.dumps(summary, ensure_ascii=False)
 
 
 @mcp.tool()

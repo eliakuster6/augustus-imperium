@@ -987,6 +987,11 @@ static void init_window(int text_id, int is_custom_message, void (*background_ca
     window_show(&window);
 }
 
+void window_message_dialog_close(void)
+{
+    button_close(0, 0);
+}
+
 void window_message_dialog_show(int text_id, void (*background_callback)(void))
 {
     init_window(text_id, 0, background_callback);

@@ -34,9 +34,11 @@ typedef int agent_socket;
 #include "city/finance.h"
 #include "city/labor.h"
 #include "city/map.h"
+#include "city/message.h"
 #include "city/population.h"
 #include "city/ratings.h"
 #include "city/resource.h"
+#include "city/view.h"
 #include "city/warning.h"
 #include "core/config.h"
 #include "core/encoding.h"
@@ -67,6 +69,7 @@ typedef int agent_socket;
 #include "platform/screen.h"
 #include "scenario/property.h"
 #include "window/city.h"
+#include "window/message_dialog.h"
 #include "widget/minimap.h"
 
 #include <stdarg.h>
@@ -77,6 +80,7 @@ typedef int agent_socket;
 #define DEFAULT_PORT 47800
 #define LINE_MAX_LENGTH 4096
 #define MAX_TICKS_PER_REQUEST 100000
+#define MAX_AGENT_MESSAGES 1000
 #define TICKS_PER_DAY 50
 
 typedef enum {
@@ -670,6 +674,70 @@ static void reply_map(int x, int y, int width, int height)
     json_end();
 }
 
+static int latest_message_sequence(void)
+{
+    int latest = 0;
+    for (int i = 0; i < MAX_AGENT_MESSAGES; i++) {
+        const city_message *msg = city_message_get(i);
+        if (msg->message_type && msg->sequence > latest) {
+            latest = msg->sequence;
+        }
+    }
+    return latest;
+}
+
+static void json_messages_since(int sequence)
+{
+    json_raw("[");
+    int first = 1;
+    for (int i = 0; i < MAX_AGENT_MESSAGES; i++) {
+        const city_message *msg = city_message_get(i);
+        if (!msg->message_type || msg->sequence <= sequence) {
+            continue;
+        }
+        json_raw("%s{\"sequence\":%d,\"type\":%d,\"year\":%d,\"month\":%d,\"param1\":%d,\"param2\":%d"
+            ",\"read\":%d,\"title\":", first ? "" : ",", msg->sequence, msg->message_type, msg->year,
+            msg->month, msg->param1, msg->param2, msg->is_read);
+        if (msg->message_type == MESSAGE_CUSTOM_MESSAGE) {
+            json_string("(scenario message)");
+        } else {
+            json_game_string(lang_get_message(city_message_get_text_id(msg->message_type))->title.text);
+        }
+        json_raw("}");
+        first = 0;
+    }
+    json_raw("]");
+}
+
+static void reply_figures(int type_filter)
+{
+    json_begin_ok();
+    json_raw(",\"figures\":[");
+    int first = 1;
+    for (unsigned int id = 1; id < figure_count(); id++) {
+        const figure *f = figure_get(id);
+        if (f->state != FIGURE_STATE_ALIVE || (type_filter > 0 && f->type != type_filter)) {
+            continue;
+        }
+        json_raw("%s{\"id\":%u,\"type\":%d,\"name\":", first ? "" : ",", f->id, f->type);
+        json_game_string(lang_get_string(64, f->type));
+        json_raw(",\"x\":%d,\"y\":%d,\"action\":%d,\"building\":%u,\"destination\":%u"
+            ",\"resource\":%d,\"loads\":%d,\"wait\":%d}", f->x, f->y, f->action_state, f->building_id,
+            f->destination_building_id, f->resource_id, f->loads_sold_or_carrying, f->wait_ticks);
+        first = 0;
+    }
+    json_raw("]");
+    json_end();
+}
+
+static void reply_messages(int since_sequence)
+{
+    json_begin_ok();
+    json_raw(",\"messages\":");
+    json_messages_since(since_sequence);
+    json_end();
+}
+
 static void reply_building_types(void)
 {
     json_begin_ok();
@@ -737,7 +805,7 @@ static void reply_empire(void)
 // ---------------------------------------------------------------------------------------------------------------
 // Actions
 
-static void run_ticks(int ticks)
+static void run_ticks(int ticks, int close_messages)
 {
     if (!city_is_loaded()) {
         reply_error("no city loaded");
@@ -747,15 +815,24 @@ static void run_ticks(int ticks)
         reply_error("ticks must be between 1 and %d", MAX_TICKS_PER_REQUEST);
         return;
     }
+    int first_sequence = latest_message_sequence();
+    int dialogs_closed = 0;
     int ran = 0;
-    for (; ran < ticks; ran++) {
+    while (ran < ticks) {
         game_tick_run();
-        if (window_is_invalid() && !window_is(WINDOW_CITY) && !window_is(WINDOW_CITY_MILITARY)) {
-            ran++;
-            break;
-        }
+        ran++;
         if (ran % TICKS_PER_DAY == 0) {
             imperium_realm_update();
+        }
+        if (window_is_invalid() && !window_is(WINDOW_CITY) && !window_is(WINDOW_CITY_MILITARY)) {
+            if (close_messages && window_is(WINDOW_MESSAGE_DIALOG)) {
+                window_message_dialog_close();
+                dialogs_closed++;
+                if (window_is(WINDOW_CITY) || window_is(WINDOW_CITY_MILITARY)) {
+                    continue;
+                }
+            }
+            break;
         }
     }
     imperium_realm_update();
@@ -763,9 +840,11 @@ static void run_ticks(int ticks)
     window_invalidate();
     json_begin_ok();
     json_raw(",\"ticks\":%d,\"date\":{\"year\":%d,\"month\":%d,\"day\":%d},\"treasury\":%d,\"population\":%d"
-        ",\"window\":", ran, game_time_year(), game_time_month(), game_time_day(), city_finance_treasury(),
-        city_population());
+        ",\"dialogs_closed\":%d,\"window\":", ran, game_time_year(), game_time_month(), game_time_day(),
+        city_finance_treasury(), city_population(), dialogs_closed);
     json_string(window_name(window_get_id()));
+    json_raw(",\"messages\":");
+    json_messages_since(first_sequence);
     json_end();
 }
 
@@ -989,9 +1068,14 @@ static int handle_request(char *line)
         int height = int_arg(&cursor, 0);
         reply_map(x, y, width, height);
     } else if (strcmp(command, "ticks") == 0) {
-        run_ticks(int_arg(&cursor, 1));
+        int ticks = int_arg(&cursor, 1);
+        const char *mode = next_token(&cursor);
+        run_ticks(ticks, mode && strcmp(mode, "close") == 0);
     } else if (strcmp(command, "days") == 0) {
-        run_ticks(int_arg(&cursor, 1) * TICKS_PER_DAY);
+        int days = int_arg(&cursor, 1);
+        const char *mode = next_token(&cursor);
+        run_ticks(days > MAX_TICKS_PER_REQUEST / TICKS_PER_DAY ? MAX_TICKS_PER_REQUEST + 1 : days * TICKS_PER_DAY,
+            mode && strcmp(mode, "close") == 0);
     } else if (strcmp(command, "config") == 0) {
         const char *name = next_token(&cursor);
         const char *value = next_token(&cursor);
@@ -1007,6 +1091,22 @@ static int handle_request(char *line)
             json_string(name);
             json_raw(",\"value\":%d,\"default\":%d", config_get(key), config_get_default_value(key));
             json_end();
+        }
+    } else if (strcmp(command, "figures") == 0) {
+        reply_figures(int_arg(&cursor, 0));
+    } else if (strcmp(command, "messages") == 0) {
+        reply_messages(int_arg(&cursor, 0));
+    } else if (strcmp(command, "center") == 0) {
+        int x = int_arg(&cursor, -1);
+        int y = int_arg(&cursor, -1);
+        if (!city_is_loaded()) {
+            reply_error("no city loaded");
+        } else if (!map_grid_is_inside(x, y, 1)) {
+            reply_error("coordinates outside the map");
+        } else {
+            city_view_go_to_grid_offset(map_grid_offset(x, y));
+            window_invalidate();
+            reply_state();
         }
     } else if (strcmp(command, "pause") == 0) {
         game_state_pause();

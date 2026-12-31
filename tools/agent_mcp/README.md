@@ -32,6 +32,15 @@ AUGUSTUS_DATA=~/c3data uv run --script tools/agent_mcp/augustus_mcp.py
 | `AUGUSTUS_HEADLESS` | `1` (SDL dummy video/audio driver); `0` opens a real window |
 | `AUGUSTUS_WORKDIR` | `~/.cache/augustus-agent` (screenshots, game log) |
 
+### Useful tools for playing
+
+- `city_summary`: one compact overview (money, labour, houses by type and their needs, understaffed
+  buildings, stock, farm progress, newest messages). Start here instead of reading every building.
+- `build` / `build_many`: building names work instead of ids (`"road"`, `"prefecture"`, `"small tent"`);
+  `build_many` places a whole list in one call.
+- `advance_days`: closes message pop-ups by itself and lists the messages that arrived.
+- `set_config`: change an `augustus.ini` option for this run only, e.g. to test with a player's settings.
+
 ## Commands (agent API)
 
 | Command | Effect |
@@ -40,7 +49,10 @@ AUGUSTUS_DATA=~/c3data uv run --script tools/agent_mcp/augustus_mcp.py
 | `state` | window, date, speed, treasury, population, labour, ratings, warnings |
 | `new_map <terrain> <outpost\|capital> <seed> [variant]` | reproducible Imperium random map |
 | `load <path>` / `save <path>` | saved games |
-| `days <n>` / `ticks <n>` | run the simulation synchronously (50 ticks = 1 day, 16 days = 1 month); stops early when a window such as a message opens, `ticks` in the answer says how many ran |
+| `days <n> [close]` / `ticks <n> [close]` | run the simulation synchronously (50 ticks = 1 day, 16 days = 1 month). With `close`, message pop-ups are closed automatically. Stops early when another window opens, `ticks` in the answer says how many ran. Lists the messages that arrived |
+| `messages [since]` | city messages newer than the given sequence number |
+| `figures [type]` | walkers alive in the city |
+| `center <x> <y>` | move the camera to a tile |
 | `pause` / `resume` / `speed <percent>` | real-time control |
 | `build <type> <x> <y> [<x2> <y2>]` | place a building the way the player would |
 | `buildings [type]` / `building <id>` / `building_types` | building data: workers, labour coverage, fire and collapse risk, stock, walker; houses also water, food, desirability and evolve status; farms and workshops their progress; granaries and warehouses the goods they refuse |
