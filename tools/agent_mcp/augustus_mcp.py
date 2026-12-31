@@ -238,8 +238,17 @@ def build(type_id: int, x: int, y: int, x2: int | None = None, y2: int | None = 
 
 @mcp.tool()
 def advance_days(days: int = 1) -> str:
-    """Runs the simulation for the given number of days as fast as possible (a month has 16 days)."""
+    """Runs the simulation for the given number of days as fast as possible (a month has 16 days).
+    Stops early when a window opens (e.g. a message): "ticks" in the answer says how many ran; close the
+    window with press_key("escape") and continue."""
     return result(f"days {days}")
+
+
+@mcp.tool()
+def set_config(key: str, value: int | None = None) -> str:
+    """Reads or sets an augustus.ini option for the running game only (not saved to the file), e.g.
+    gameplay_change_warehouses_dont_accept. Returns the current and the default value."""
+    return result(f"config {key}" if value is None else f"config {key} {value}")
 
 
 @mcp.tool()

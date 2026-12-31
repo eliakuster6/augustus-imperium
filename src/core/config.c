@@ -156,6 +156,9 @@ static const char *ini_string_keys[] = {
 };
 
 static int values[CONFIG_MAX_ENTRIES];
+// values set with config_set_temporary(): the file keeps the value from before
+static int saved_values[CONFIG_MAX_ENTRIES];
+static unsigned char is_temporary[CONFIG_MAX_ENTRIES];
 static char string_values[CONFIG_STRING_MAX_ENTRIES][CONFIG_STRING_VALUE_MAX];
 
 static int default_values[CONFIG_MAX_ENTRIES] = {
@@ -240,6 +243,16 @@ int config_get(config_key key)
 void config_set(config_key key, int value)
 {
     values[key] = value;
+    is_temporary[key] = 0;
+}
+
+void config_set_temporary(config_key key, int value)
+{
+    if (!is_temporary[key]) {
+        saved_values[key] = values[key];
+        is_temporary[key] = 1;
+    }
+    values[key] = value;
 }
 
 const char *config_get_string(config_string_key key)
@@ -256,6 +269,16 @@ void config_set_string(config_string_key key, const char *value)
     }
 }
 
+int config_key_from_name(const char *name)
+{
+    for (int i = 0; i < CONFIG_MAX_ENTRIES; i++) {
+        if (ini_keys[i] && strcmp(ini_keys[i], name) == 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 int config_get_default_value(config_key key)
 {
     return default_values[key];
@@ -270,6 +293,7 @@ static void set_defaults(void)
 {
     for (int i = 0; i < CONFIG_MAX_ENTRIES; ++i) {
         values[i] = default_values[i];
+        is_temporary[i] = 0;
     }
     snprintf(string_values[CONFIG_STRING_UI_LANGUAGE_DIR], CONFIG_STRING_VALUE_MAX, "%s",
         default_string_values[CONFIG_STRING_UI_LANGUAGE_DIR]);
@@ -345,7 +369,7 @@ void config_save(void)
         return;
     }
     for (int i = 0; i < CONFIG_MAX_ENTRIES; i++) {
-        fprintf(fp, "%s=%d\n", ini_keys[i], values[i]);
+        fprintf(fp, "%s=%d\n", ini_keys[i], is_temporary[i] ? saved_values[i] : values[i]);
     }
     for (int i = 0; i < CONFIG_STRING_MAX_ENTRIES; i++) {
         fprintf(fp, "%s=%s\n", ini_string_keys[i], string_values[i]);

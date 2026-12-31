@@ -28,20 +28,26 @@ typedef int agent_socket;
 
 #include "building/building.h"
 #include "building/construction.h"
+#include "building/industry.h"
+#include "building/storage.h"
 #include "building/type.h"
 #include "city/finance.h"
 #include "city/labor.h"
 #include "city/map.h"
 #include "city/population.h"
 #include "city/ratings.h"
+#include "city/resource.h"
 #include "city/warning.h"
+#include "core/config.h"
 #include "core/encoding.h"
 #include "core/lang.h"
 #include "core/log.h"
+#include "figure/figure.h"
 #include "figure/type.h"
 #include "game/file.h"
 #include "game/imperium/random_map.h"
 #include "game/imperium/realm.h"
+#include "game/resource.h"
 #include "game/settings.h"
 #include "game/state.h"
 #include "game/tick.h"
@@ -55,6 +61,7 @@ typedef int agent_socket;
 #include "map/grid.h"
 #include "map/terrain.h"
 #include "platform/screen.h"
+#include "scenario/property.h"
 #include "window/city.h"
 #include "widget/minimap.h"
 
@@ -437,6 +444,8 @@ static void reply_state(void)
         }
         json_raw(",\"buildings\":%d", in_use);
     }
+    json_raw(",\"rome_supplies_wheat\":%d,\"wheat_stockpiled\":%d", scenario_property_rome_supplies_wheat(),
+        city_resource_is_stockpiled(RESOURCE_WHEAT));
     json_raw(",\"imperium\":{\"active\":%s,\"city_id\":%d}",
         imperium_realm_is_active() ? "true" : "false", imperium_realm_is_active() ? imperium_realm_current_city_id() : 0);
     json_raw(",\"warnings\":[");
@@ -460,11 +469,50 @@ static void json_building(const building *b)
     json_raw("{\"id\":%u,\"type\":%d,\"name\":", b->id, (int) b->type);
     json_game_string(lang_get_building_type_string(b->type));
     json_raw(",\"x\":%d,\"y\":%d,\"size\":%d,\"state\":%d,\"workers\":%d", x, y, b->size, b->state, b->num_workers);
+    json_raw(",\"required_workers\":%d,\"fire_risk\":%d,\"damage_risk\":%d", building_get_required_workers(b),
+        b->fire_risk, b->damage_risk);
+    json_raw(",\"houses_covered\":%d,\"percentage_houses_covered\":%d,\"road_network\":%d,\"distance_from_entry\":%d",
+        b->houses_covered, b->percentage_houses_covered, b->road_network_id, b->distance_from_entry);
     if (building_is_house(b->type)) {
         json_raw(",\"house_level\":%d,\"population\":%d,\"room\":%d",
             b->subtype.house_level, b->house_population, b->house_population_room);
+        json_raw(",\"water\":%d,\"well\":%d,\"foods\":%d,\"days_without_food\":%d,\"evolve_text\":%d"
+            ",\"desirability\":%d,\"happiness\":%d,\"entertainment\":%d,\"gods\":%d",
+            b->has_water_access, b->has_well_access, b->data.house.num_foods, b->house_days_without_food,
+            b->data.house.evolve_text_id, b->desirability, b->sentiment.house_happiness,
+            b->data.house.entertainment, b->data.house.num_gods);
     }
-    json_raw("}");
+    if (building_is_farm(b->type) || building_is_raw_resource_producer(b->type) || building_is_workshop(b->type)) {
+        json_raw(",\"progress\":%d,\"output\":%d", b->data.industry.progress, b->output_resource_id);
+    }
+    if (b->figure_id) {
+        const figure *f = figure_get(b->figure_id);
+        json_raw(",\"figure\":{\"id\":%u,\"type\":%d,\"state\":%d,\"action\":%d,\"x\":%d,\"y\":%d"
+            ",\"destination\":%u,\"resource\":%d,\"wait\":%d}",
+            f->id, f->type, f->state, f->action_state, f->x, f->y, f->destination_building_id, f->resource_id,
+            f->wait_ticks);
+    }
+    if (b->storage_id && (b->type == BUILDING_GRANARY || b->type == BUILDING_WAREHOUSE)) {
+        const building_storage *storage = building_storage_get(b->storage_id);
+        json_raw(",\"storage\":{\"empty_all\":%d,\"not_accepting\":[", building_storage_get_empty_all(b->id));
+        int first_resource = 1;
+        for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+            if (storage->resource_state[r].state == BUILDING_STORAGE_STATE_NOT_ACCEPTING) {
+                json_raw("%s\"%s\"", first_resource ? "" : ",", resource_get_data(r)->xml_attr_name);
+                first_resource = 0;
+            }
+        }
+        json_raw("]}");
+    }
+    json_raw(",\"resources\":{");
+    int first = 1;
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        if (b->resources[r] > 0) {
+            json_raw("%s\"%s\":%d", first ? "" : ",", resource_get_data(r)->xml_attr_name, b->resources[r]);
+            first = 0;
+        }
+    }
+    json_raw("}}");
 }
 
 static void reply_buildings(int type_filter)
@@ -888,6 +936,22 @@ static int handle_request(char *line)
         run_ticks(int_arg(&cursor, 1));
     } else if (strcmp(command, "days") == 0) {
         run_ticks(int_arg(&cursor, 1) * TICKS_PER_DAY);
+    } else if (strcmp(command, "config") == 0) {
+        const char *name = next_token(&cursor);
+        const char *value = next_token(&cursor);
+        int key = name ? config_key_from_name(name) : -1;
+        if (key < 0) {
+            reply_error("unknown config key %s", name ? name : "");
+        } else {
+            if (value) {
+                config_set_temporary(key, atoi(value));
+            }
+            json_begin_ok();
+            json_raw(",\"key\":");
+            json_string(name);
+            json_raw(",\"value\":%d,\"default\":%d", config_get(key), config_get_default_value(key));
+            json_end();
+        }
     } else if (strcmp(command, "pause") == 0) {
         game_state_pause();
         reply_state();
