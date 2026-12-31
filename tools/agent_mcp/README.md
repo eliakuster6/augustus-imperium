@@ -45,6 +45,7 @@ AUGUSTUS_DATA=~/c3data uv run --script tools/agent_mcp/augustus_mcp.py
 | `build <type> <x> <y> [<x2> <y2>]` | place a building the way the player would |
 | `buildings [type]` / `building <id>` / `building_types` | building data: workers, labour coverage, fire and collapse risk, stock, walker; houses also water, food, desirability and evolve status; farms and workshops their progress; granaries and warehouses the goods they refuse |
 | `config <ini key> [value]` | read or set an `augustus.ini` option for the running game only (not saved) |
+| `empire` / `empire_scroll <dx> <dy>` | cities of the empire map (type, route, position, sells and buys as `[limit, traded]`), scroll the map |
 | `map [x y w h]` / `tiles <x> <y> [w h]` | terrain as text, tile details |
 | `screenshot <screen\|city\|minimap> <path>` | PNG of the screen, the whole city or the minimap |
 | `click <x> <y> [left\|right]` / `move <x> <y>` / `key <SDL name> [mods]` / `text <s>` | input as SDL events |

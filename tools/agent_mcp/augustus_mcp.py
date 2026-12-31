@@ -228,6 +228,13 @@ def building_types() -> str:
 
 
 @mcp.tool()
+def empire() -> str:
+    """Cities of the empire map: type (1 ours, 2 trade, 4 distant foreign), open route, position, and what they
+    sell and buy as resource id -> [yearly limit, traded this year]. Also the size of the map."""
+    return result("empire")
+
+
+@mcp.tool()
 def build(type_id: int, x: int, y: int, x2: int | None = None, y2: int | None = None) -> str:
     """Places a building like the player would: x,y is the start tile, x2,y2 the end tile for roads, walls,
     aqueducts, housing areas, clearing land. Reports cost, money spent, the building at x,y and warnings."""

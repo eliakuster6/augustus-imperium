@@ -282,6 +282,13 @@ int imperium_realm_province_is_free(int city_id);
 int imperium_realm_delivery_share(void);
 
 /**
+ * Remembers goods that a trader of another city of the realm bought in the current city. They arrive in that
+ * city once the current city is saved: right away when it is played elsewhere in a shared realm, otherwise when
+ * it is loaded next. Goods sold after the last save are forgotten when a game is loaded.
+ */
+void imperium_realm_record_export(int city_id, resource_type resource, int loads);
+
+/**
  * Called after the player saved the game anywhere: keeps the realm's own copy up to date.
  * @param filename File the game was saved to
  */

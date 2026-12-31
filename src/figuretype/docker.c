@@ -19,6 +19,7 @@
 #include "figure/route.h"
 #include "figure/trader.h"
 #include "figuretype/trader.h"
+#include "game/imperium/empire_map.h"
 #include "game/resource.h"
 #include "map/road_access.h"
 
@@ -71,11 +72,13 @@ static int try_export_resource(int building_id, int resource, int city_id)
         result = building_granary_remove_export(b, resource, 1, 0);
         if (result) {
             trade_route_increase_traded(empire_city_get_route_id(city_id), resource, 1);
+            imperium_empire_map_goods_exported(city_id, resource);
         }
     } else if (b->type == BUILDING_WAREHOUSE) {
         result = building_warehouse_remove_export(b, resource, 1, 0);
         if (result) {
             trade_route_increase_traded(empire_city_get_route_id(city_id), resource, 1);
+            imperium_empire_map_goods_exported(city_id, resource);
         }
     }
     return result;

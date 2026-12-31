@@ -42,6 +42,10 @@ typedef int agent_socket;
 #include "core/encoding.h"
 #include "core/lang.h"
 #include "core/log.h"
+#include "empire/city.h"
+#include "empire/empire.h"
+#include "empire/object.h"
+#include "empire/trade_route.h"
 #include "figure/figure.h"
 #include "figure/type.h"
 #include "game/file.h"
@@ -685,6 +689,51 @@ static void reply_building_types(void)
     json_end();
 }
 
+static void reply_empire(void)
+{
+    int map_width, map_height;
+    empire_get_map_size(&map_width, &map_height);
+    json_begin_ok();
+    json_raw(",\"map\":{\"width\":%d,\"height\":%d}", map_width, map_height);
+    json_raw(",\"cities\":[");
+    int first = 1;
+    for (int i = 0; i < empire_city_get_array_size(); i++) {
+        const empire_city *city = empire_city_get(i);
+        if (!city || !city->in_use) {
+            continue;
+        }
+        const empire_object *obj = empire_object_get(city->empire_object_id);
+        json_raw(first ? "{" : ",{");
+        first = 0;
+        json_raw("\"id\":%d,\"name\":", i);
+        json_game_string(empire_city_get_name(city));
+        json_raw(",\"type\":%d,\"open\":%d,\"sea\":%d,\"route\":%d,\"cost\":%u,\"x\":%d,\"y\":%d",
+            city->type, city->is_open, city->is_sea_trade, city->route_id, city->cost_to_open,
+            obj ? obj->x : -1, obj ? obj->y : -1);
+        json_raw(",\"sells\":{");
+        int first_resource = 1;
+        for (int r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+            if (city->sells_resource[r]) {
+                json_raw(first_resource ? "\"%d\":[%d,%d]" : ",\"%d\":[%d,%d]", r,
+                    trade_route_limit(city->route_id, r, 0), trade_route_traded(city->route_id, r, 0));
+                first_resource = 0;
+            }
+        }
+        json_raw("},\"buys\":{");
+        first_resource = 1;
+        for (int r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+            if (city->buys_resource[r]) {
+                json_raw(first_resource ? "\"%d\":[%d,%d]" : ",\"%d\":[%d,%d]", r,
+                    trade_route_limit(city->route_id, r, 1), trade_route_traded(city->route_id, r, 1));
+                first_resource = 0;
+            }
+        }
+        json_raw("}}");
+    }
+    json_raw("]");
+    json_end();
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Actions
 
@@ -915,6 +964,13 @@ static int handle_request(char *line)
         reply_building((unsigned int) int_arg(&cursor, 0));
     } else if (strcmp(command, "building_types") == 0) {
         reply_building_types();
+    } else if (strcmp(command, "empire") == 0) {
+        reply_empire();
+    } else if (strcmp(command, "empire_scroll") == 0) {
+        int x = int_arg(&cursor, 0);
+        int y = int_arg(&cursor, 0);
+        empire_scroll_map(x, y);
+        reply_empire();
     } else if (strcmp(command, "tiles") == 0) {
         int x = int_arg(&cursor, 0);
         int y = int_arg(&cursor, 0);

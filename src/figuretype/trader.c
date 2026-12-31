@@ -35,6 +35,7 @@
 #include "figure/visited_buildings.h"
 #include "game/time.h"
 #include "map/routing.h"
+#include "game/imperium/empire_map.h"
 #include "map/routing_path.h"
 #include "scenario/map.h"
 #include "scenario/property.h"
@@ -335,8 +336,8 @@ static int get_closest_storage(const figure *f, int x, int y, int city_id, map_p
         signed char resource_sell = empire_can_import_resource_from_city(city_id, r) ? 1 : 0;
         signed char resource_buy = empire_can_export_resource_to_city(city_id, r) ? 1 : 0;
         if (resource_sell || resource_buy) {
-            int remaining_sell = trade_route_limit(route_id, r, 0) - trade_route_traded(route_id, r, 0);
-            int remaining_buy = trade_route_limit(route_id, r, 1) - trade_route_traded(route_id, r, 1);
+            int remaining_sell = trade_route_remaining(route_id, r, 0);
+            int remaining_buy = trade_route_remaining(route_id, r, 1);
             if (route_id == 0 && f->type == FIGURE_NATIVE_TRADER) { // no limits for native traders
                 remaining_buy = figure_trade_land_trade_units();
             }
@@ -515,6 +516,7 @@ void figure_trade_caravan_action(figure *f)
                     int resource = trader_get_buy_resource(f->destination_building_id, f->empire_city_id);
                     if (resource) {
                         trade_route_increase_traded(empire_city_get_route_id(f->empire_city_id), resource, 1);
+                        imperium_empire_map_goods_exported(f->empire_city_id, resource);
                         trader_record_bought_resource(f->id, f->trader_id, resource, storage_id);
                         city_health_update_sickness_level_in_building(f->destination_building_id);
                         f->trader_amount_bought++;
