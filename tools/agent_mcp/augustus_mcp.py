@@ -235,6 +235,9 @@ def empire() -> str:
 
 
 _type_cache: dict[str, int] = {}
+SMALL_TEMPLES = range(60, 65)  # BUILDING_SMALL_TEMPLE_CERES ... _VENUS
+LARGE_TEMPLES = range(65, 70)
+ALIASES = {"garden": 39, "gardens": 39, "housing": 10, "house": 10, "engineer": 81, "farm": 100}
 
 
 def _normalize(name: str) -> str:
@@ -248,12 +251,22 @@ def _type_id(building: str | int) -> int:
     if not _type_cache:
         answer = send("building_types")
         for entry in answer.get("types", []):
-            _type_cache.setdefault(_normalize(entry["name"]), entry["id"])
+            name = _normalize(entry["name"])
+            if entry["id"] in SMALL_TEMPLES:
+                _type_cache["smalltemple" + name] = entry["id"]
+            elif entry["id"] in LARGE_TEMPLES:
+                _type_cache["largetemple" + name] = entry["id"]
+            # several types share a name (small and large temples, ...): the first keeps it, all get "name id"
+            _type_cache.setdefault(name, entry["id"])
+            _type_cache[f"{name}{entry['id']}"] = entry["id"]
+        _type_cache.update({alias: type_id for alias, type_id in ALIASES.items() if type_id in _type_cache.values()})
     wanted = _normalize(str(building))
-    if wanted in _type_cache:
-        return _type_cache[wanted]
-    matches = sorted({name for name in _type_cache if name.startswith(wanted)}) or \
-        sorted({name for name in _type_cache if wanted in name})
+    for candidate in (wanted, wanted + "s", wanted + "es"):
+        if candidate in _type_cache:
+            return _type_cache[candidate]
+    plain = [name for name in _type_cache if not name[-1].isdigit()]
+    matches = sorted({name for name in plain if name.startswith(wanted)}) or \
+        sorted({name for name in plain if wanted in name})
     if len(matches) == 1:
         return _type_cache[matches[0]]
     if matches:
@@ -264,13 +277,18 @@ def _type_id(building: str | int) -> int:
 def _build(building: str | int, x: int, y: int, x2: int | None, y2: int | None) -> dict:
     x2 = x if x2 is None else x2
     y2 = y if y2 is None else y2
-    return send(f"build {_type_id(building)} {x} {y} {x2} {y2}")
+    answer = send(f"build {_type_id(building)} {x} {y} {x2} {y2}")
+    if answer.get("ok") and not answer.get("placed") and not answer.get("warnings"):
+        answer["hint"] = ("nothing was placed and the game gave no reason: the area is already built up, the "
+                          "start or end tile is blocked (tree, rock, water, building) or there is no free path; "
+                          "check with tiles")
+    return answer
 
 
 @mcp.tool()
 def build(building: str | int, x: int, y: int, x2: int | None = None, y2: int | None = None) -> str:
     """Places a building like the player would. building: type id or name ("road", "prefecture", "well",
-    "small tent" for housing, ...). x,y is the start tile, x2,y2 the end tile for roads, walls, aqueducts,
+    "small tent" for housing, "small temple ceres", "large temple mars", ...). x,y is the start tile, x2,y2 the end tile for roads, walls, aqueducts,
     housing areas, clearing land. Reports cost, money spent, the building at x,y and warnings."""
     return json.dumps(_build(building, x, y, x2, y2), ensure_ascii=False)
 
@@ -290,13 +308,36 @@ def build_many(builds: list[list[str | int]]) -> str:
                 lines.append(f"{index}: {entry} ERROR {answer.get('error')}")
                 continue
             placed = "placed" if answer.get("placed") else "NOT placed"
-            warnings = "; ".join(answer.get("warnings", []))
+            warnings = "; ".join(answer.get("warnings", []) + ([answer["hint"]] if "hint" in answer else []))
             lines.append(f"{index}: {entry} {placed}, spent {answer.get('spent')}" + (f" ({warnings})" if warnings else ""))
         except (GameError, ValueError) as exc:
             lines.append(f"{index}: {entry} ERROR {exc}")
     state_answer = send("state")
     lines.append(f"treasury {state_answer.get('treasury')}")
     return "\n".join(lines)
+
+
+@mcp.tool()
+def clear_rubble(x: int, y: int, width: int, height: int) -> str:
+    """Clears only the rubble in a rectangle (ruins of burnt or collapsed buildings), leaving buildings
+    alone, so housing can be placed there again. Returns how many tiles were cleared and the money spent."""
+    answer = send(f"map {x} {y} {width} {height}")
+    if not answer.get("ok"):
+        return json.dumps(answer)
+    cleared = spent = 0
+    for row_index, row in enumerate(answer["rows"]):
+        column = 0
+        while column < len(row):
+            if row[column] != "r":
+                column += 1
+                continue
+            start = column
+            while column < len(row) and row[column] == "r":
+                column += 1
+            result_answer = send(f"build 9 {x + start} {y + row_index} {x + column - 1} {y + row_index}")
+            cleared += column - start
+            spent += result_answer.get("spent", 0)
+    return json.dumps({"cleared_tiles": cleared, "spent": spent})
 
 
 @mcp.tool()
@@ -330,6 +371,13 @@ def advance_ticks(ticks: int = 1, close_messages: bool = True) -> str:
 
 
 @mcp.tool()
+def set_tax(percent: int) -> str:
+    """Sets the tax rate in percent (0-25), like the finance advisor's buttons. Returns the state with the
+    finance overview."""
+    return result(f"tax {percent}")
+
+
+@mcp.tool()
 def messages(since_sequence: int = 0) -> str:
     """City messages (the message list of the game) newer than since_sequence, oldest first: title, date,
     params (often a building id or tile offset)."""
@@ -352,6 +400,9 @@ def center_view(x: int, y: int) -> str:
     return result(f"center {x} {y}")
 
 
+FOODS = ("wheat", "vegetables", "fruit", "meat", "fish")
+
+
 def _count(values) -> dict:
     counts: dict = {}
     for value in values:
@@ -362,21 +413,27 @@ def _count(values) -> dict:
 @mcp.tool()
 def city_summary() -> str:
     """Compact overview for deciding what to do next: date, money, population, labour, ratings, warnings,
-    houses by type and their needs (no water, no food, high fire or collapse risk), understaffed buildings,
+    houses by type, why they do not evolve, and their needs (no water, no food in stock for houses above
+    small tents, which need none, high fire or collapse risk), understaffed buildings,
     stock in granaries and warehouses, farm progress, and the newest messages."""
     st = send("state")
     if not st.get("ok"):
         return json.dumps(st)
-    all_buildings = send("buildings").get("buildings", [])
+    all_buildings = [b for b in send("buildings").get("buildings", []) if b["state"] == 1]  # in use, no rubble
     houses = [b for b in all_buildings if "house_level" in b]
     others = [b for b in all_buildings if "house_level" not in b]
-    summary = {key: st.get(key) for key in ("date", "treasury", "population", "labor", "ratings", "warnings")}
+    summary = {key: st.get(key) for key in ("date", "treasury", "finance", "population", "labor", "ratings",
+                                            "warnings")}
     summary["houses"] = {
         "count": len(houses),
         "population": sum(b["population"] for b in houses),
         "by_type": _count(b["name"] for b in houses),
+        "evolve_status": _count(b.get("evolve", "") + b.get("worst_desirability", "")
+                                for b in houses if b["population"] > 0),
         "no_water_or_well": [b["id"] for b in houses if not b["water"] and not b["well"]],
-        "no_food": [b["id"] for b in houses if not b["foods"]],
+        "no_food_stock": [b["id"] for b in houses if b["house_level"] > 0
+                          and not any(b["resources"].get(f) for f in FOODS)],
+        "no_tax_collector": len([b for b in houses if b["population"] > 0 and not b.get("tax_coverage")]),
         "fire_risk_over_50": [b["id"] for b in houses if b["fire_risk"] > 50],
         "collapse_risk_over_50": [b["id"] for b in houses if b["damage_risk"] > 50],
     }
@@ -386,7 +443,7 @@ def city_summary() -> str:
         for b in others if b["required_workers"] and b["workers"] < b["required_workers"]]
     summary["at_risk"] = [
         f"{b['id']} {b['name']} fire {b['fire_risk']} collapse {b['damage_risk']}"
-        for b in others if b["fire_risk"] > 50 or b["damage_risk"] > 50]
+        for b in others if not b.get("fire_proof") and (b["fire_risk"] > 50 or b["damage_risk"] > 50)]
     summary["storage"] = {
         f"{b['id']} {b['name']}": {"stock": b["resources"], **({"refuses": b["storage"]["not_accepting"]}
                                                               if b.get("storage", {}).get("not_accepting") else {})}

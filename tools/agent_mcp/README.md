@@ -40,6 +40,8 @@ AUGUSTUS_DATA=~/c3data uv run --script tools/agent_mcp/augustus_mcp.py
   `build_many` places a whole list in one call.
 - `advance_days`: closes message pop-ups by itself and lists the messages that arrived.
 - `set_config`: change an `augustus.ini` option for this run only, e.g. to test with a player's settings.
+- `set_tax`: set the tax rate; `state` and `city_summary` show the finance overview.
+- `clear_rubble`: clear only the ruins in an area so housing can be placed there again.
 
 ## Commands (agent API)
 
@@ -53,6 +55,7 @@ AUGUSTUS_DATA=~/c3data uv run --script tools/agent_mcp/augustus_mcp.py
 | `messages [since]` | city messages newer than the given sequence number |
 | `figures [type]` | walkers alive in the city |
 | `center <x> <y>` | move the camera to a tile |
+| `tax <percent>` | set the tax rate |
 | `pause` / `resume` / `speed <percent>` | real-time control |
 | `build <type> <x> <y> [<x2> <y2>]` | place a building the way the player would |
 | `buildings [type]` / `building <id>` / `building_types` | building data: workers, labour coverage, fire and collapse risk, stock, walker; houses also water, food, desirability and evolve status; farms and workshops their progress; granaries and warehouses the goods they refuse |
