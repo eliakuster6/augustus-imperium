@@ -249,7 +249,7 @@ void figure_roamer_preview_create(building_type b_type, int x, int y)
 
     int roam_length = roam_length_for_figure_type(fig_type);
 
-    int should_return = fig_type != FIGURE_SCHOOL_CHILD;
+    int should_return = 0; // Imperium: roamers never turn home, they walk on until they die
 
     for (int i = 0; i < TOTAL_ROAMERS; i++) {
         figure roamer;
