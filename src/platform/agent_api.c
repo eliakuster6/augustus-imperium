@@ -28,13 +28,17 @@ typedef int agent_socket;
 
 #include "building/building.h"
 #include "building/construction.h"
+#include "building/count.h"
 #include "building/house_evolution.h"
 #include "building/industry.h"
 #include "building/menu.h"
 #include "building/storage.h"
 #include "building/type.h"
 #include "city/constants.h"
+#include "city/emperor.h"
+#include "city/festival.h"
 #include "city/finance.h"
+#include "city/games.h"
 #include "city/labor.h"
 #include "city/map.h"
 #include "city/message.h"
@@ -71,6 +75,7 @@ typedef int agent_socket;
 #include "map/terrain.h"
 #include "platform/screen.h"
 #include "scenario/property.h"
+#include "scenario/request.h"
 #include "translation/translation.h"
 #include "window/city.h"
 #include "window/message_dialog.h"
@@ -851,6 +856,213 @@ static void reply_trade_status(void)
 }
 
 /** Same as the trade advisor: status none, import or export, and how much to keep (export) or reach (import). */
+static const char *GIFT_NAMES[GIFT_MAX] = { "modest", "generous", "lavish" };
+
+static const char *request_state_name(int state)
+{
+    switch (state) {
+        case REQUEST_STATE_NORMAL: return "open";
+        case REQUEST_STATE_OVERDUE: return "overdue";
+        case REQUEST_STATE_DISPATCHED: return "dispatched";
+        case REQUEST_STATE_DISPATCHED_LATE: return "dispatched_late";
+        case REQUEST_STATE_IGNORED: return "ignored";
+        case REQUEST_STATE_RECEIVED: return "received";
+        default: return "unknown";
+    }
+}
+
+static int request_can_comply(const scenario_request *request)
+{
+    if (request->resource == RESOURCE_DENARII) {
+        // same rule as the imperial advisor: the treasury must stay above the amount
+        return (request->state == REQUEST_STATE_NORMAL || request->state == REQUEST_STATE_OVERDUE) &&
+            city_finance_treasury() > (int) request->amount.requested;
+    }
+    return scenario_request_can_comply(request->id);
+}
+
+static void reply_emperor(void)
+{
+    if (!city_is_loaded()) {
+        reply_error("no city loaded");
+        return;
+    }
+    // the advisor windows compute these when they open; do the same so the values are current
+    city_ratings_update_explanations();
+    city_emperor_calculate_gift_costs();
+    json_begin_ok();
+    int explanation = city_rating_explanation_for(SELECTED_RATING_FAVOR);
+    json_raw(",\"favor\":%d,\"favor_explanation\":{\"id\":%d,\"text\":", city_rating_favor(), explanation);
+    json_game_string(lang_get_string(53, 27 + explanation));
+    json_raw("},\"rank\":%d,\"salary\":{\"rank\":%d,\"amount\":%d,\"for_player_rank\":%d,\"too_high\":%s}",
+        city_emperor_rank(), city_emperor_salary_rank(), city_emperor_salary_amount(),
+        city_emperor_salary_for_rank(city_emperor_rank()),
+        city_emperor_salary_rank() > city_emperor_rank() ? "true" : "false");
+    json_raw(",\"salaries\":[");
+    for (int rank = 0; rank <= 10; rank++) {
+        json_raw("%s%d", rank ? "," : "", city_emperor_salary_for_rank(rank));
+    }
+    json_raw("],\"personal_savings\":%d,\"months_since_gift\":%d,\"gifts\":{",
+        city_emperor_personal_savings(), city_emperor_months_since_gift());
+    for (int size = GIFT_MODEST; size < GIFT_MAX; size++) {
+        json_raw("%s\"%s\":{\"cost\":%d,\"affordable\":%s}", size ? "," : "", GIFT_NAMES[size],
+            city_emperor_get_gift(size)->cost, city_emperor_can_send_gift(size) ? "true" : "false");
+    }
+    json_raw("},\"requests\":[");
+    int first = 1;
+    for (int i = 0; i < scenario_request_count_visible(); i++) {
+        const scenario_request *request = scenario_request_get_visible(i);
+        if (!request) {
+            continue;
+        }
+        json_raw("%s{\"id\":%u,\"resource\":", first ? "" : ",", request->id);
+        json_string(request->resource == RESOURCE_DENARII ? "denarii" : resource_get_data(request->resource)->xml_attr_name);
+        json_raw(",\"amount\":%u,\"available\":%d,\"state\":\"%s\",\"months_to_comply\":%d,\"favor\":%d"
+            ",\"can_comply\":%s}", request->amount.requested,
+            request->resource == RESOURCE_DENARII ? city_finance_treasury() :
+                city_resource_get_amount_for_request(request->resource, request->amount.requested),
+            request_state_name(request->state), request->months_to_comply, request->favor,
+            request_can_comply(request) ? "true" : "false");
+        first = 0;
+    }
+    json_raw("]");
+    json_end();
+}
+
+static void set_salary(int rank)
+{
+    if (!city_is_loaded()) {
+        reply_error("no city loaded");
+    } else if (rank < 0 || rank > 10) {
+        reply_error("salary rank must be 0-10");
+    } else {
+        city_emperor_set_salary_rank(rank);
+        city_finance_update_salary();
+        reply_emperor();
+    }
+}
+
+static void send_gift(const char *name)
+{
+    int size = -1;
+    for (int i = GIFT_MODEST; name && i < GIFT_MAX; i++) {
+        if (strcmp(name, GIFT_NAMES[i]) == 0) {
+            size = i;
+        }
+    }
+    if (!city_is_loaded()) {
+        reply_error("no city loaded");
+        return;
+    }
+    if (size < 0) {
+        reply_error("gift size must be modest, generous or lavish");
+        return;
+    }
+    city_emperor_calculate_gift_costs();
+    if (!city_emperor_can_send_gift(size)) {
+        reply_error("personal savings %d are not enough for a %s gift (%d)",
+            city_emperor_personal_savings(), name, city_emperor_get_gift(size)->cost);
+        return;
+    }
+    city_emperor_set_gift_size(size);
+    city_emperor_send_gift();
+    reply_emperor();
+}
+
+static void dispatch_request(int id)
+{
+    // scenario_request_get does not check the bounds of the array
+    const scenario_request *request = city_is_loaded() && id >= 0 &&
+        (unsigned int) id < scenario_request_count_total() ? scenario_request_get(id) : 0;
+    if (!request || !request->visible) {
+        reply_error("no visible request %d", id);
+    } else if (!request_can_comply(request)) {
+        reply_error("cannot comply with request %d (%s)", id, request_state_name(request->state));
+    } else {
+        scenario_request_dispatch(id);
+        reply_emperor();
+    }
+}
+
+static const char *games_problem(const games_type *game)
+{
+    if (city_festival_games_active() || city_festival_games_planning_time()) {
+        return "games are already planned or running";
+    }
+    if (!building_count_active(game->building_id_required)) {
+        return "no venue";
+    }
+    if (city_emperor_personal_savings() < city_games_money_cost(game->id)) {
+        return "personal savings too low";
+    }
+    for (int r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        int cost = city_games_resource_cost(game->id, r);
+        if (cost && city_resource_get_amount_including_granaries(r, cost, 0, 1) < cost) {
+            return "not enough goods";
+        }
+    }
+    const building *venue = building_first_of_type(game->building_id_required);
+    if (game->water_access_required && venue && !venue->has_water_access) {
+        return "venue has no water access";
+    }
+    return 0;
+}
+
+// the checks of the hold games window, see window/hold_games.c
+static void reply_games(int game_id)
+{
+    if (!city_is_loaded()) {
+        reply_error("no city loaded");
+        return;
+    }
+    if (game_id) {
+        games_type *game = city_games_get_game_type(game_id);
+        const char *problem = game ? games_problem(game) : "unknown game";
+        if (problem) {
+            reply_error("cannot hold games %d: %s", game_id, problem);
+            return;
+        }
+        city_festival_select_game(game_id);
+        city_games_schedule(game_id);
+    }
+    json_begin_ok();
+    json_raw(",\"selected\":%d,\"planning_months\":%d,\"active\":%d,\"remaining_days\":%d"
+        ",\"imperial_favor_months\":%d,\"personal_savings\":%d,\"games\":[",
+        city_festival_selected_game_id(), city_festival_games_planning_time(), city_festival_games_active(),
+        city_festival_games_remaining_duration(), city_games_imperial_festival_active(),
+        city_emperor_personal_savings());
+    for (int i = 0; i < MAX_GAMES; i++) {
+        games_type *game = city_games_get_game_type(i + 1);
+        if (!game) {
+            continue;
+        }
+        json_raw("%s{\"id\":%d,\"name\":", i ? "," : "", game->id);
+        json_game_string(translation_for(game->header_key));
+        json_raw(",\"cost\":%d,\"bonus_months\":%d,\"goods\":{", city_games_money_cost(game->id),
+            game->bonus_duration);
+        int first = 1;
+        for (int r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+            int cost = city_games_resource_cost(game->id, r);
+            if (cost) {
+                json_raw("%s\"%s\":{\"needed\":%d,\"available\":%d}", first ? "" : ",",
+                    resource_get_data(r)->xml_attr_name, cost,
+                    city_resource_get_amount_including_granaries(r, cost, 0, 1));
+                first = 0;
+            }
+        }
+        const char *problem = games_problem(game);
+        json_raw("},\"possible\":%s,\"problem\":", problem ? "false" : "true");
+        if (problem) {
+            json_string(problem);
+        } else {
+            json_raw("null");
+        }
+        json_raw("}");
+    }
+    json_raw("]");
+    json_end();
+}
+
 static void set_trade(const char *resource_name, const char *mode, const char *amount)
 {
     resource_type r = resource_from_name(resource_name);
@@ -1291,6 +1503,16 @@ static int handle_request(char *line)
             city_finance_estimate_taxes();
             reply_state();
         }
+    } else if (strcmp(command, "emperor") == 0) {
+        reply_emperor();
+    } else if (strcmp(command, "salary") == 0) {
+        set_salary(int_arg(&cursor, -1));
+    } else if (strcmp(command, "gift") == 0) {
+        send_gift(next_token(&cursor));
+    } else if (strcmp(command, "games") == 0) {
+        reply_games(int_arg(&cursor, 0));
+    } else if (strcmp(command, "request") == 0) {
+        dispatch_request(int_arg(&cursor, -1));
     } else if (strcmp(command, "figures") == 0) {
         reply_figures(int_arg(&cursor, 0));
     } else if (strcmp(command, "messages") == 0) {

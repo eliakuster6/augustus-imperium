@@ -28,6 +28,7 @@ int city_festival_selected_size(void);
 int city_festival_select_size(int size);
 
 int city_festival_selected_game_id(void);
+void city_festival_select_game(int game_id);
 int city_festival_games_active(void);
 int city_festival_games_active_venue_type(void);
 int city_festival_games_bonus_active(int game_id);
