@@ -35,6 +35,7 @@
 #include "figure/visited_buildings.h"
 #include "game/time.h"
 #include "map/routing.h"
+#include "game/imperium/empire_map.h"
 #include "map/routing_path.h"
 #include "scenario/map.h"
 #include "scenario/property.h"
@@ -515,6 +516,7 @@ void figure_trade_caravan_action(figure *f)
                     int resource = trader_get_buy_resource(f->destination_building_id, f->empire_city_id);
                     if (resource) {
                         trade_route_increase_traded(empire_city_get_route_id(f->empire_city_id), resource, 1);
+                        imperium_empire_map_goods_exported(f->empire_city_id, resource);
                         trader_record_bought_resource(f->id, f->trader_id, resource, storage_id);
                         city_health_update_sickness_level_in_building(f->destination_building_id);
                         f->trader_amount_bought++;

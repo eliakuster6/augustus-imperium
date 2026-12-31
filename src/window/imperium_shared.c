@@ -341,7 +341,10 @@ static void draw_notice_foreground(void)
         TR_IMPERIUM_NOTICE_MESSAGE : TR_IMPERIUM_NOTICE_DELIVERY), 80, 112, 480, FONT_LARGE_BLACK, 0);
     int width = text_draw(translation_for(TR_IMPERIUM_NOTICE_FROM), 112, 152, FONT_NORMAL_BLACK, 0);
     char from[IMPERIUM_PLAYER_NAME_MAX + IMPERIUM_NAME_MAX + 8];
-    if (n->from_city[0]) {
+    if (n->from_city[0] && !n->from[0]) {
+        // goods sold to us by another city of a realm on this computer
+        snprintf(from, sizeof(from), "%s", n->from_city);
+    } else if (n->from_city[0]) {
         snprintf(from, sizeof(from), "%s (%s)", n->from, n->from_city);
     } else {
         snprintf(from, sizeof(from), "%s", n->from);

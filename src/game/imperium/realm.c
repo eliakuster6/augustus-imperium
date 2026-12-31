@@ -73,6 +73,12 @@ static struct {
         imperium_notice items[8];
         int count;
     } notices;
+    struct {
+        int city_id[IMPERIUM_MAX_CITIES];
+        int loads[IMPERIUM_MAX_CITIES][RESOURCE_MAX];
+    } exports; /**< Goods sold to other cities of the realm since the city was saved last */
+    int deliveries_received;
+    int local_deliveries_pending;
     int expected_realm_id; /**< Realm id that a city loaded from a shared folder belongs to */
     int loading_city;      /**< Whether we are loading a city ourselves */
     char shared_version[64];
@@ -102,6 +108,8 @@ static const char *realm_path(int realm_id, const char *file)
 }
 
 static void load_shared_index(void);
+static void send_exports(void);
+static void receive_local_deliveries(void);
 
 static shared_entry *find_shared(int realm_id)
 {
@@ -904,6 +912,8 @@ int imperium_realm_save_current_city(void)
     if (!save_realm()) {
         return 0;
     }
+    // what was sold to other cities of the realm leaves only now that the city is saved without it
+    send_exports();
     if (entry) {
         remember_shared_city(city_id);
     }
@@ -1190,6 +1200,9 @@ imperium_switch_result imperium_realm_switch_to_city(int city_id)
 
 void imperium_realm_on_game_loaded(void)
 {
+    // goods sold since the last save are back in the warehouses of the loaded game
+    memset(&data.exports, 0, sizeof(data.exports));
+    data.local_deliveries_pending = 0;
     if (data.expected_realm_id && imperium_realm_is_active()) {
         set_variable(REALM_VARIABLE, data.expected_realm_id);
     }
@@ -1225,6 +1238,8 @@ void imperium_realm_on_game_loaded(void)
     if (city) {
         imperium_war_sync_with_realm();
         imperium_empire_map_sync();
+        // the city is not fully set up yet: the goods are put into the warehouses on the first update
+        data.local_deliveries_pending = !data.realm.shared;
     }
 }
 
@@ -1877,6 +1892,25 @@ static const char *goods_key(resource_type r)
     return key;
 }
 
+/**
+ * The folder that holds the inboxes of the cities: the shared folder of a shared realm, the folder of the realm
+ * on this computer otherwise.
+ */
+static const char *delivery_folder(void)
+{
+    static char folder[FILE_NAME_MAX];
+    if (data.realm.shared) {
+        const shared_entry *entry = find_shared(data.realm.id);
+        if (!entry) {
+            return 0;
+        }
+        snprintf(folder, FILE_NAME_MAX, "%s", entry->folder);
+    } else {
+        snprintf(folder, FILE_NAME_MAX, "%s", realm_path(data.realm.id, ""));
+    }
+    return folder;
+}
+
 static void receive_entry(const char *path, const char *text)
 {
     char type[16];
@@ -1890,7 +1924,7 @@ static void receive_entry(const char *path, const char *text)
     if (strcmp(type, "delivery") != 0) {
         return;
     }
-    const shared_entry *entry = find_shared(data.lock.realm_id);
+    const char *folder = delivery_folder();
     char summary[IMPERIUM_NOTICE_TEXT_MAX] = { 0 };
     char rest[INBOX_REST_MAX];
     int rest_length = 0;
@@ -1942,14 +1976,17 @@ static void receive_entry(const char *path, const char *text)
         }
     }
     imperium_shared_inbox_remove(path);
-    if (has_rest && entry) {
+    if (summary[0]) {
+        data.deliveries_received = 1;
+    }
+    if (has_rest && folder) {
         char from[IMPERIUM_PLAYER_NAME_MAX] = { 0 };
         char from_city[IMPERIUM_NAME_MAX] = { 0 };
         imperium_shared_entry_text(text, "from", from, sizeof(from));
         imperium_shared_entry_text(text, "from_city", from_city, sizeof(from_city));
         char waiting[INBOX_REST_MAX + 256];
         snprintf(waiting, sizeof(waiting), "type=delivery\nfrom=%s\nfrom_city=%s\n%s", from, from_city, rest);
-        imperium_shared_inbox_put(entry->folder, imperium_shared_city_box(data.lock.city_id), data.shared.player,
+        imperium_shared_inbox_put(folder, imperium_shared_city_box(get_variable(CITY_VARIABLE)), data.shared.player,
             waiting);
     }
     if (summary[0]) {
@@ -1977,6 +2014,79 @@ static void receive_inbox(void)
     }
     imperium_shared_inbox_read(entry->folder, imperium_shared_city_box(data.lock.city_id), receive_entry);
     imperium_shared_inbox_read(entry->folder, imperium_shared_player_box(data.shared.player), receive_message);
+}
+
+/**
+ * A city of a realm on this computer is not played while others send it goods: what arrived waits in its inbox
+ * until it is loaded. The city is saved right away, so nothing arrives twice.
+ */
+static void receive_local_deliveries(void)
+{
+    const char *folder = delivery_folder();
+    if (!folder) {
+        return;
+    }
+    data.deliveries_received = 0;
+    imperium_shared_inbox_read(folder, imperium_shared_city_box(get_variable(CITY_VARIABLE)), receive_entry);
+    if (data.deliveries_received) {
+        imperium_realm_save_current_city();
+    }
+}
+
+void imperium_realm_record_export(int city_id, resource_type resource, int loads)
+{
+    if (!imperium_realm_get_current() || city_id == get_variable(CITY_VARIABLE) || !find_city(city_id) ||
+        resource < RESOURCE_MIN || resource >= RESOURCE_MAX || loads <= 0) {
+        return;
+    }
+    int slot = -1;
+    for (int i = 0; i < IMPERIUM_MAX_CITIES; i++) {
+        if (data.exports.city_id[i] == city_id) {
+            slot = i;
+            break;
+        }
+        if (slot < 0 && !data.exports.city_id[i]) {
+            slot = i;
+        }
+    }
+    if (slot < 0) {
+        return;
+    }
+    data.exports.city_id[slot] = city_id;
+    data.exports.loads[slot][resource] += loads;
+}
+
+/** The goods sold to other cities of the realm go into their inboxes, as deliveries. */
+static void send_exports(void)
+{
+    const char *folder = delivery_folder();
+    const imperium_city *from_city = find_city(get_variable(CITY_VARIABLE));
+    if (!folder || !from_city) {
+        return;
+    }
+    for (int i = 0; i < IMPERIUM_MAX_CITIES; i++) {
+        if (!data.exports.city_id[i]) {
+            continue;
+        }
+        char text[INBOX_REST_MAX + 256];
+        int length = snprintf(text, sizeof(text), "type=delivery\nfrom=%s\nfrom_city=%s\n",
+            data.realm.shared ? data.shared.player : "", from_city->name);
+        int has_goods = 0;
+        for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+            int loads = data.exports.loads[i][r];
+            if (loads > 0 && resource_get_data(r)->xml_attr_name && length < (int) sizeof(text) - 64) {
+                length += snprintf(text + length, sizeof(text) - length, "%s=%d\n", goods_key(r), loads);
+                has_goods = 1;
+            }
+        }
+        if (has_goods && !imperium_shared_inbox_put(folder, imperium_shared_city_box(data.exports.city_id[i]),
+            data.realm.shared ? data.shared.player : "", text)) {
+            log_error("Imperium: unable to send the sold goods to the city", 0, data.exports.city_id[i]);
+            continue;
+        }
+        data.exports.city_id[i] = 0;
+        memset(data.exports.loads[i], 0, sizeof(data.exports.loads[i]));
+    }
 }
 
 /** Removes characters that would break the key=value lines of an inbox entry. */
@@ -2173,6 +2283,12 @@ int imperium_realm_take_notice(imperium_notice *notice)
 
 imperium_update_result imperium_realm_update(void)
 {
+    if (data.local_deliveries_pending) {
+        data.local_deliveries_pending = 0;
+        if (imperium_realm_get_current() && !data.realm.shared) {
+            receive_local_deliveries();
+        }
+    }
     if (!data.lock.city_id) {
         return IMPERIUM_UPDATE_NONE;
     }

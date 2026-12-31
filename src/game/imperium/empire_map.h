@@ -20,6 +20,12 @@
 void imperium_empire_map_sync(void);
 
 /**
+ * A trader of an empire city bought a load in the current city. When the empire city stands for another city of
+ * the realm, the load is on its way there (see imperium_realm_record_export()).
+ */
+void imperium_empire_map_goods_exported(int empire_city_id, int resource);
+
+/**
  * Whether trade routes have no yearly limits: in every city of a realm.
  */
 int imperium_empire_map_trade_is_unlimited(void);

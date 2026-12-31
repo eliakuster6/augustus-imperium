@@ -18,9 +18,33 @@
 /**
  * A city of the realm on the empire map is marked by its name id: the custom name shows the name of the city,
  * so the name id is free to remember which city of the realm it stands for. Saved games keep the name id in one
- * byte: the base leaves room for every city of a realm below 256 and lies above the names of the standard empires.
+ * byte, so the city id is packed: cities of a realm on this computer have the ids 1 to 25, the cities founded in
+ * a shared realm the ids 100 to 123 (see realm.c). The marks lie above the names of the standard empires.
  */
-#define REALM_CITY_NAME_ID_BASE 230
+#define REALM_CITY_NAME_ID_BASE 190
+#define LOCAL_CITY_ID_MAX 29
+#define SHARED_CITY_ID_FIRST 100
+#define SHARED_CITY_ID_LAST 129
+
+static int name_id_for_city(int city_id)
+{
+    if (city_id > 0 && city_id <= LOCAL_CITY_ID_MAX) {
+        return REALM_CITY_NAME_ID_BASE + city_id;
+    }
+    if (city_id >= SHARED_CITY_ID_FIRST && city_id <= SHARED_CITY_ID_LAST) {
+        return REALM_CITY_NAME_ID_BASE + LOCAL_CITY_ID_MAX + 1 + city_id - SHARED_CITY_ID_FIRST;
+    }
+    return 0;
+}
+
+static int city_for_name_id(int name_id)
+{
+    int code = name_id - REALM_CITY_NAME_ID_BASE;
+    if (code <= 0) {
+        return 0;
+    }
+    return code <= LOCAL_CITY_ID_MAX ? code : code - LOCAL_CITY_ID_MAX - 1 + SHARED_CITY_ID_FIRST;
+}
 
 /** Goods per year a trade partner of the realm asks for. Trade in a realm has no limits: only shown as a guide. */
 #define REALM_TRADE_AMOUNT 25
@@ -112,11 +136,25 @@ static const imperium_city *find_realm_city(const imperium_realm *realm, int cit
 
 static int realm_city_id(const full_empire_object *full)
 {
-    if (full->city_type != EMPIRE_CITY_TRADE || !full->city_custom_name[0] ||
-        full->city_name_id <= REALM_CITY_NAME_ID_BASE) {
+    if (full->city_type != EMPIRE_CITY_TRADE || !full->city_custom_name[0]) {
         return 0;
     }
-    return full->city_name_id - REALM_CITY_NAME_ID_BASE;
+    return city_for_name_id(full->city_name_id);
+}
+
+void imperium_empire_map_goods_exported(int empire_city_id, int resource)
+{
+    if (!imperium_realm_is_active() || empire_city_id <= 0 || empire_city_id >= empire_city_get_array_size()) {
+        return;
+    }
+    const empire_city *city = empire_city_get(empire_city_id);
+    if (!city || !city->in_use) {
+        return;
+    }
+    int city_id = realm_city_id(empire_object_get_full(city->empire_object_id));
+    if (city_id) {
+        imperium_realm_record_export(city_id, resource, 1);
+    }
 }
 
 static int city_sells(const imperium_city *city, resource_type r)
@@ -171,7 +209,8 @@ static void hide_routes(void)
 
 static void add_realm_city(const imperium_city *realm_city)
 {
-    if (realm_city->id <= 0 || REALM_CITY_NAME_ID_BASE + realm_city->id > 255) {
+    int name_id = name_id_for_city(realm_city->id);
+    if (!name_id) {
         return;
     }
     // the trade route object has to follow its city directly
@@ -192,7 +231,7 @@ static void add_realm_city(const imperium_city *realm_city)
     full->in_use = 1;
     full->obj.type = EMPIRE_OBJECT_CITY;
     full->city_type = EMPIRE_CITY_TRADE;
-    full->city_name_id = REALM_CITY_NAME_ID_BASE + realm_city->id;
+    full->city_name_id = name_id;
     set_name(full, realm_city);
     set_icon(full, realm_city->status == IMPERIUM_CITY_CAPITAL ?
         EMPIRE_CITY_ICON_ROMAN_CAPITAL : EMPIRE_CITY_ICON_ROMAN_CITY);

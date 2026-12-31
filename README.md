@@ -79,6 +79,8 @@ several realms or open a shared realm. There is no fixed victory goal: play as l
   cities of your realm stand in their regions, and Roman cities you have not won are gone.
 - **Trade between your own cities**: every other city of your realm is a trade partner with an open, free
   route. It sells what it produces and buys every other good.
+- **Exported goods arrive in your own city**: what a caravan or ship of one of your cities buys is sent to that
+  city. It lands in its warehouses and granaries when you play that city next; what finds no room waits there.
 - **Trade has no yearly limits** in a realm, neither with your own cities nor with the foreign trade cities.
   You can export as much wheat as your caravans carry.
 
