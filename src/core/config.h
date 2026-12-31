@@ -176,6 +176,20 @@ const char *config_get_string(config_string_key key);
 void config_set_string(config_string_key key, const char *value);
 
 /**
+ * Set a config value for this session only: config_save() keeps writing the previous value
+ * @param key Integer key
+ * @param value Value to set
+ */
+void config_set_temporary(config_key key, int value);
+
+/**
+ * Looks up a config key by its name in augustus.ini
+ * @param name Key name, e.g. "gameplay_change_warehouses_dont_accept"
+ * @return The key, or -1 if there is no such key
+ */
+int config_key_from_name(const char *name);
+
+/**
  * Set a default config value
  * @param key Integer key
  * @return Default config value

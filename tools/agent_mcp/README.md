@@ -40,10 +40,11 @@ AUGUSTUS_DATA=~/c3data uv run --script tools/agent_mcp/augustus_mcp.py
 | `state` | window, date, speed, treasury, population, labour, ratings, warnings |
 | `new_map <terrain> <outpost\|capital> <seed> [variant]` | reproducible Imperium random map |
 | `load <path>` / `save <path>` | saved games |
-| `days <n>` / `ticks <n>` | run the simulation synchronously (50 ticks = 1 day, 16 days = 1 month) |
+| `days <n>` / `ticks <n>` | run the simulation synchronously (50 ticks = 1 day, 16 days = 1 month); stops early when a window such as a message opens, `ticks` in the answer says how many ran |
 | `pause` / `resume` / `speed <percent>` | real-time control |
 | `build <type> <x> <y> [<x2> <y2>]` | place a building the way the player would |
-| `buildings [type]` / `building <id>` / `building_types` | building data |
+| `buildings [type]` / `building <id>` / `building_types` | building data: workers, labour coverage, fire and collapse risk, stock, walker; houses also water, food, desirability and evolve status; farms and workshops their progress; granaries and warehouses the goods they refuse |
+| `config <ini key> [value]` | read or set an `augustus.ini` option for the running game only (not saved) |
 | `map [x y w h]` / `tiles <x> <y> [w h]` | terrain as text, tile details |
 | `screenshot <screen\|city\|minimap> <path>` | PNG of the screen, the whole city or the minimap |
 | `click <x> <y> [left\|right]` / `move <x> <y>` / `key <SDL name> [mods]` / `text <s>` | input as SDL events |
