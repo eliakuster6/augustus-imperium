@@ -41,6 +41,8 @@ AUGUSTUS_DATA=~/c3data uv run --script tools/agent_mcp/augustus_mcp.py
 - `advance_days`: closes message pop-ups by itself and lists the messages that arrived.
 - `set_config`: change an `augustus.ini` option for this run only, e.g. to test with a player's settings.
 - `set_tax`: set the tax rate; `state` and `city_summary` show the finance overview.
+- `emperor`, `set_salary`, `send_gift`, `send_request`: the imperial advisor (favor and its reason,
+  salary, personal savings, gifts, Caesar's requests); `games`: colosseum games, imperial games raise favor.
 - `clear_rubble`: clear only the ruins in an area so housing can be placed there again.
 
 ## Commands (agent API)
@@ -58,6 +60,11 @@ AUGUSTUS_DATA=~/c3data uv run --script tools/agent_mcp/augustus_mcp.py
 | `tax <percent>` | set the tax rate |
 | `trade [resource import\|export\|none [loads]]` | trade advisor: list or set import/export and the amount to keep |
 | `open_route <city id>` | open a trade route like the empire window, paying its cost |
+| `emperor` | favor and its reason, rank, salary, personal savings, gift costs, Caesar's requests |
+| `salary <rank>` | set the governor's salary to the salary of a rank (0-10) |
+| `gift <modest\|generous\|lavish>` | send a gift to the emperor from personal savings |
+| `games [id]` | list the colosseum games with cost, goods and why they cannot be held; with an id, hold them |
+| `request <id>` | dispatch the goods or money of a request |
 | `pause` / `resume` / `speed <percent>` | real-time control |
 | `build <type> <x> <y> [<x2> <y2>]` | place a building the way the player would |
 | `buildings [type]` / `building <id>` / `building_types` | building data: workers, labour coverage, fire and collapse risk, stock, walker; houses also water, food, desirability and evolve status; farms and workshops their progress; granaries and warehouses the goods they refuse |

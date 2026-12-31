@@ -397,6 +397,43 @@ def set_tax(percent: int) -> str:
 
 
 @mcp.tool()
+def emperor() -> str:
+    """Imperial advisor: favor with the reason the ratings advisor gives, player rank, salary (and whether it is
+    above the rank, which costs favor every year), personal savings, gift costs and Caesar's requests with
+    whether they can be sent now."""
+    return result("emperor")
+
+
+@mcp.tool()
+def set_salary(rank: int) -> str:
+    """Sets the governor's salary to the salary of a rank (0-10). A salary above the player's rank lowers the
+    emperor's favor each year; at or below the rank it costs nothing."""
+    return result(f"salary {rank}")
+
+
+@mcp.tool()
+def send_gift(size: str) -> str:
+    """Sends a gift to the emperor from the governor's personal savings: "modest", "generous" or "lavish".
+    Raises favor; repeated gifts without a pause help less."""
+    return result(f"gift {size}")
+
+
+@mcp.tool()
+def games(hold_game_id: int = 0) -> str:
+    """Games in the colosseum (entertainment advisor): cost from personal savings, goods needed, whether they
+    can be held and why not. Imperial games (id 2) raise favor by 2 every month for a year. Pass an id to
+    hold those games."""
+    return result(f"games {hold_game_id}")
+
+
+@mcp.tool()
+def send_request(request_id: int) -> str:
+    """Dispatches the goods or money of one of Caesar's requests (ids from `emperor`), like the imperial
+    advisor's button."""
+    return result(f"request {request_id}")
+
+
+@mcp.tool()
 def messages(since_sequence: int = 0) -> str:
     """City messages (the message list of the game) newer than since_sequence, oldest first: title, date,
     params (often a building id or tile offset)."""

@@ -75,6 +75,11 @@ int city_festival_selected_game_id(void)
     return city_data.games.selected_games_id;
 }
 
+void city_festival_select_game(int game_id)
+{
+    city_data.games.selected_games_id = game_id;
+}
+
 int city_festival_games_active(void)
 {
     if (city_data.games.games_is_active) {
