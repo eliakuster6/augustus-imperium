@@ -28,15 +28,19 @@ typedef int agent_socket;
 
 #include "building/building.h"
 #include "building/construction.h"
+#include "building/house_evolution.h"
 #include "building/industry.h"
+#include "building/menu.h"
 #include "building/storage.h"
 #include "building/type.h"
 #include "city/finance.h"
 #include "city/labor.h"
 #include "city/map.h"
+#include "city/message.h"
 #include "city/population.h"
 #include "city/ratings.h"
 #include "city/resource.h"
+#include "city/view.h"
 #include "city/warning.h"
 #include "core/config.h"
 #include "core/encoding.h"
@@ -66,7 +70,9 @@ typedef int agent_socket;
 #include "map/terrain.h"
 #include "platform/screen.h"
 #include "scenario/property.h"
+#include "translation/translation.h"
 #include "window/city.h"
+#include "window/message_dialog.h"
 #include "widget/minimap.h"
 
 #include <stdarg.h>
@@ -77,6 +83,7 @@ typedef int agent_socket;
 #define DEFAULT_PORT 47800
 #define LINE_MAX_LENGTH 4096
 #define MAX_TICKS_PER_REQUEST 100000
+#define MAX_AGENT_MESSAGES 1000
 #define TICKS_PER_DAY 50
 
 typedef enum {
@@ -414,6 +421,28 @@ static int city_is_loaded(void)
     return map_grid_width() > 0;
 }
 
+static void json_finance_overview(const char *name, const finance_overview *overview)
+{
+    json_raw(",\"%s\":{\"income\":%d,\"taxes\":%d,\"exports\":%d,\"expenses\":%d,\"wages\":%d"
+        ",\"construction\":%d,\"imports\":%d,\"net\":%d}", name, overview->income.total, overview->income.taxes,
+        overview->income.exports, overview->expenses.total, overview->expenses.wages,
+        overview->expenses.construction, overview->expenses.imports, overview->net_in_out);
+}
+
+static void json_finance(void)
+{
+    // the game refreshes these totals only when the player opens the advisors (window/advisors.c): do the same
+    city_finance_estimate_taxes();
+    city_finance_estimate_wages();
+    city_finance_calculate_totals();
+    json_raw(",\"finance\":{\"tax_rate\":%d,\"taxed_people_percent\":%d,\"estimated_tax_income\":%d"
+        ",\"estimated_wages\":%d", city_finance_tax_percentage(), city_finance_percentage_taxed_people(),
+        city_finance_estimated_tax_income(), city_finance_estimated_wages());
+    json_finance_overview("this_year", city_finance_overview_this_year());
+    json_finance_overview("last_year", city_finance_overview_last_year());
+    json_raw("}");
+}
+
 static void reply_state(void)
 {
     window_id id = window_get_id();
@@ -448,6 +477,9 @@ static void reply_state(void)
         }
         json_raw(",\"buildings\":%d", in_use);
     }
+    if (city_is_loaded()) {
+        json_finance();
+    }
     json_raw(",\"rome_supplies_wheat\":%d,\"wheat_stockpiled\":%d", scenario_property_rome_supplies_wheat(),
         city_resource_is_stockpiled(RESOURCE_WHEAT));
     json_raw(",\"imperium\":{\"active\":%s,\"city_id\":%d}",
@@ -466,6 +498,20 @@ static void reply_state(void)
     json_end();
 }
 
+/** The game only works out why a house does not evolve when the player opens its info window: do the same. */
+static void json_house_evolve_status(building *house)
+{
+    building_type worst = building_house_determine_worst_desirability_building_type(house);
+    building_house_determine_evolve_text(house, worst);
+    int text_id = house->data.house.evolve_text_id;
+    json_raw(",\"evolve_text_id\":%d,\"evolve\":", text_id);
+    json_game_string(text_id > 106 ? lang_get_string(CUSTOM_TRANSLATION, text_id) : lang_get_string(127, 40 + text_id));
+    if (text_id == 62 && worst) {
+        json_raw(",\"worst_desirability\":");
+        json_game_string(lang_get_building_type_string(worst));
+    }
+}
+
 static void json_building(const building *b)
 {
     int x = map_grid_offset_to_x(b->grid_offset);
@@ -475,16 +521,23 @@ static void json_building(const building *b)
     json_raw(",\"x\":%d,\"y\":%d,\"size\":%d,\"state\":%d,\"workers\":%d", x, y, b->size, b->state, b->num_workers);
     json_raw(",\"required_workers\":%d,\"fire_risk\":%d,\"damage_risk\":%d", building_get_required_workers(b),
         b->fire_risk, b->damage_risk);
+    if (b->fire_proof) {
+        json_raw(",\"fire_proof\":1");
+    }
+    if (b->type == BUILDING_RESERVOIR || b->type == BUILDING_FOUNTAIN) {
+        json_raw(",\"water\":%d", b->has_water_access);
+    }
     json_raw(",\"houses_covered\":%d,\"percentage_houses_covered\":%d,\"road_network\":%d,\"distance_from_entry\":%d",
         b->houses_covered, b->percentage_houses_covered, b->road_network_id, b->distance_from_entry);
     if (building_is_house(b->type)) {
         json_raw(",\"house_level\":%d,\"population\":%d,\"room\":%d",
             b->subtype.house_level, b->house_population, b->house_population_room);
-        json_raw(",\"water\":%d,\"well\":%d,\"foods\":%d,\"days_without_food\":%d,\"evolve_text\":%d"
+        json_raw(",\"water\":%d,\"well\":%d,\"foods\":%d,\"days_without_food\":%d"
             ",\"desirability\":%d,\"happiness\":%d,\"entertainment\":%d,\"gods\":%d",
             b->has_water_access, b->has_well_access, b->data.house.num_foods, b->house_days_without_food,
-            b->data.house.evolve_text_id, b->desirability, b->sentiment.house_happiness,
-            b->data.house.entertainment, b->data.house.num_gods);
+            b->desirability, b->sentiment.house_happiness, b->data.house.entertainment, b->data.house.num_gods);
+        json_raw(",\"tax_coverage\":%d", b->house_tax_coverage);
+        json_house_evolve_status(building_get(b->id));
     }
     if (building_is_farm(b->type) || building_is_raw_resource_producer(b->type) || building_is_workshop(b->type)) {
         json_raw(",\"progress\":%d,\"output\":%d", b->data.industry.progress, b->output_resource_id);
@@ -670,6 +723,70 @@ static void reply_map(int x, int y, int width, int height)
     json_end();
 }
 
+static int latest_message_sequence(void)
+{
+    int latest = 0;
+    for (int i = 0; i < MAX_AGENT_MESSAGES; i++) {
+        const city_message *msg = city_message_get(i);
+        if (msg->message_type && msg->sequence > latest) {
+            latest = msg->sequence;
+        }
+    }
+    return latest;
+}
+
+static void json_messages_since(int sequence)
+{
+    json_raw("[");
+    int first = 1;
+    for (int i = 0; i < MAX_AGENT_MESSAGES; i++) {
+        const city_message *msg = city_message_get(i);
+        if (!msg->message_type || msg->sequence <= sequence) {
+            continue;
+        }
+        json_raw("%s{\"sequence\":%d,\"type\":%d,\"year\":%d,\"month\":%d,\"param1\":%d,\"param2\":%d"
+            ",\"read\":%d,\"title\":", first ? "" : ",", msg->sequence, msg->message_type, msg->year,
+            msg->month, msg->param1, msg->param2, msg->is_read);
+        if (msg->message_type == MESSAGE_CUSTOM_MESSAGE) {
+            json_string("(scenario message)");
+        } else {
+            json_game_string(lang_get_message(city_message_get_text_id(msg->message_type))->title.text);
+        }
+        json_raw("}");
+        first = 0;
+    }
+    json_raw("]");
+}
+
+static void reply_figures(int type_filter)
+{
+    json_begin_ok();
+    json_raw(",\"figures\":[");
+    int first = 1;
+    for (unsigned int id = 1; id < figure_count(); id++) {
+        const figure *f = figure_get(id);
+        if (f->state != FIGURE_STATE_ALIVE || (type_filter > 0 && f->type != type_filter)) {
+            continue;
+        }
+        json_raw("%s{\"id\":%u,\"type\":%d,\"name\":", first ? "" : ",", f->id, f->type);
+        json_game_string(lang_get_string(64, f->type));
+        json_raw(",\"x\":%d,\"y\":%d,\"action\":%d,\"building\":%u,\"destination\":%u"
+            ",\"resource\":%d,\"loads\":%d,\"wait\":%d}", f->x, f->y, f->action_state, f->building_id,
+            f->destination_building_id, f->resource_id, f->loads_sold_or_carrying, f->wait_ticks);
+        first = 0;
+    }
+    json_raw("]");
+    json_end();
+}
+
+static void reply_messages(int since_sequence)
+{
+    json_begin_ok();
+    json_raw(",\"messages\":");
+    json_messages_since(since_sequence);
+    json_end();
+}
+
 static void reply_building_types(void)
 {
     json_begin_ok();
@@ -677,12 +794,13 @@ static void reply_building_types(void)
     int first = 1;
     for (int type = 1; type < BUILDING_TYPE_MAX; type++) {
         const uint8_t *name = lang_get_building_type_string(type);
-        if (!name || !*name) {
+        if (!name || !*name || building_menu_get_submenu_for_type(type)) {
+            // menu groups such as "Gardens" or "Small temples" are not buildings
             continue;
         }
         json_raw(first ? "{\"id\":%d,\"name\":" : ",{\"id\":%d,\"name\":", type);
         json_game_string(name);
-        json_raw("}");
+        json_raw(",\"enabled\":%d}", building_menu_is_enabled(type));
         first = 0;
     }
     json_raw("]");
@@ -737,7 +855,7 @@ static void reply_empire(void)
 // ---------------------------------------------------------------------------------------------------------------
 // Actions
 
-static void run_ticks(int ticks)
+static void run_ticks(int ticks, int close_messages)
 {
     if (!city_is_loaded()) {
         reply_error("no city loaded");
@@ -747,15 +865,24 @@ static void run_ticks(int ticks)
         reply_error("ticks must be between 1 and %d", MAX_TICKS_PER_REQUEST);
         return;
     }
+    int first_sequence = latest_message_sequence();
+    int dialogs_closed = 0;
     int ran = 0;
-    for (; ran < ticks; ran++) {
+    while (ran < ticks) {
         game_tick_run();
-        if (window_is_invalid() && !window_is(WINDOW_CITY) && !window_is(WINDOW_CITY_MILITARY)) {
-            ran++;
-            break;
-        }
+        ran++;
         if (ran % TICKS_PER_DAY == 0) {
             imperium_realm_update();
+        }
+        if (window_is_invalid() && !window_is(WINDOW_CITY) && !window_is(WINDOW_CITY_MILITARY)) {
+            if (close_messages && window_is(WINDOW_MESSAGE_DIALOG)) {
+                window_message_dialog_close();
+                dialogs_closed++;
+                if (window_is(WINDOW_CITY) || window_is(WINDOW_CITY_MILITARY)) {
+                    continue;
+                }
+            }
+            break;
         }
     }
     imperium_realm_update();
@@ -763,9 +890,11 @@ static void run_ticks(int ticks)
     window_invalidate();
     json_begin_ok();
     json_raw(",\"ticks\":%d,\"date\":{\"year\":%d,\"month\":%d,\"day\":%d},\"treasury\":%d,\"population\":%d"
-        ",\"window\":", ran, game_time_year(), game_time_month(), game_time_day(), city_finance_treasury(),
-        city_population());
+        ",\"dialogs_closed\":%d,\"window\":", ran, game_time_year(), game_time_month(), game_time_day(),
+        city_finance_treasury(), city_population(), dialogs_closed);
     json_string(window_name(window_get_id()));
+    json_raw(",\"messages\":");
+    json_messages_since(first_sequence);
     json_end();
 }
 
@@ -777,6 +906,11 @@ static void build(int type, int x1, int y1, int x2, int y2)
     }
     if (type <= BUILDING_NONE || type >= BUILDING_TYPE_MAX) {
         reply_error("unknown building type %d", type);
+        return;
+    }
+    if (building_menu_get_submenu_for_type(type)) {
+        // the player can only open these menu groups, building one creates broken buildings
+        reply_error("building type %d is a build menu group, not a building", type);
         return;
     }
     if (!map_grid_is_inside(x1, y1, 1) || !map_grid_is_inside(x2, y2, 1)) {
@@ -989,9 +1123,14 @@ static int handle_request(char *line)
         int height = int_arg(&cursor, 0);
         reply_map(x, y, width, height);
     } else if (strcmp(command, "ticks") == 0) {
-        run_ticks(int_arg(&cursor, 1));
+        int ticks = int_arg(&cursor, 1);
+        const char *mode = next_token(&cursor);
+        run_ticks(ticks, mode && strcmp(mode, "close") == 0);
     } else if (strcmp(command, "days") == 0) {
-        run_ticks(int_arg(&cursor, 1) * TICKS_PER_DAY);
+        int days = int_arg(&cursor, 1);
+        const char *mode = next_token(&cursor);
+        run_ticks(days > MAX_TICKS_PER_REQUEST / TICKS_PER_DAY ? MAX_TICKS_PER_REQUEST + 1 : days * TICKS_PER_DAY,
+            mode && strcmp(mode, "close") == 0);
     } else if (strcmp(command, "config") == 0) {
         const char *name = next_token(&cursor);
         const char *value = next_token(&cursor);
@@ -1007,6 +1146,30 @@ static int handle_request(char *line)
             json_string(name);
             json_raw(",\"value\":%d,\"default\":%d", config_get(key), config_get_default_value(key));
             json_end();
+        }
+    } else if (strcmp(command, "tax") == 0) {
+        if (!city_is_loaded()) {
+            reply_error("no city loaded");
+        } else {
+            city_finance_set_tax_percentage(int_arg(&cursor, city_finance_tax_percentage()));
+            city_finance_estimate_taxes();
+            reply_state();
+        }
+    } else if (strcmp(command, "figures") == 0) {
+        reply_figures(int_arg(&cursor, 0));
+    } else if (strcmp(command, "messages") == 0) {
+        reply_messages(int_arg(&cursor, 0));
+    } else if (strcmp(command, "center") == 0) {
+        int x = int_arg(&cursor, -1);
+        int y = int_arg(&cursor, -1);
+        if (!city_is_loaded()) {
+            reply_error("no city loaded");
+        } else if (!map_grid_is_inside(x, y, 1)) {
+            reply_error("coordinates outside the map");
+        } else {
+            city_view_go_to_grid_offset(map_grid_offset(x, y));
+            window_invalidate();
+            reply_state();
         }
     } else if (strcmp(command, "pause") == 0) {
         game_state_pause();

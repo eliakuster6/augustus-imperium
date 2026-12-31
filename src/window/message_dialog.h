@@ -31,6 +31,11 @@ enum {
 
 void window_message_dialog_show(int text_id, void (*background_callback)(void));
 
+/**
+ * Closes the open message dialog as if the player had clicked its close button
+ */
+void window_message_dialog_close(void);
+
 void window_message_dialog_show_city_message(int text_id, int year, int month,
                                              int param1, int param2, int advisor, int use_popup);
 
