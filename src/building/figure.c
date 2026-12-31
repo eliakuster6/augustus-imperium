@@ -936,12 +936,13 @@ static void spawn_figure_market(building *b)
     check_labor_problem(b);
     map_point road;
     if (map_has_road_access(b->x, b->y, b->size, &road)) {
-        spawn_labor_seeker(b, road.x, road.y, 50);
+        // Imperium: no labor seeker. building_market_distribute_to_houses() sets houses_covered to the houses the
+        // market supplies, so a seeker would always be due in a town with up to 50 houses, take figure_id2 and
+        // kill the market lady on her way.
         if (b->num_workers <= 0) {
             return;
         }
         // Imperium: no market trader, the market hands out its goods itself (building_market_distribute_to_houses)
-        // market supplier or labor seeker
         spawn_market_supplier(b, road.x, road.y);
     }
 }
