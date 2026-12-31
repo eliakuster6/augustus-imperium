@@ -555,6 +555,12 @@ void figure_movement_follow_ticks_with_percentage(figure *f, int num_ticks, int 
 
 void figure_movement_roam_ticks(figure *f, int num_ticks)
 {
+    // Imperium: roamers walk without a length limit. The caller counts roam_length up and sends the
+    // figure home once it reaches max_roam_length, so keep it at zero unless the walk was ended below
+    // because there is no road left. The roamer preview counts its own steps and keeps its limit.
+    if (f->faction_id != FIGURE_FACTION_ROAMER_PREVIEW && f->roam_length < f->max_roam_length) {
+        f->roam_length = 0;
+    }
     if (f->roam_choose_destination == 0) {
         walk_ticks(f, num_ticks, 1);
         if (f->direction == DIR_FIGURE_AT_DESTINATION) {
@@ -644,7 +650,10 @@ void figure_movement_roam_ticks(figure *f, int num_ticks)
                     }
                 } while (dir++ < 4);
             } else { // > 2 road tiles
-                f->direction = (f->roam_random_counter + map_random_get(f->grid_offset)) & 6;
+                // Imperium: go straight on at crossings, only turn where the road ends ahead
+                if (!road_tiles[f->direction] || f->direction == came_from_direction) {
+                    f->direction = (f->roam_random_counter + map_random_get(f->grid_offset)) & 6;
+                }
                 if (!road_tiles[f->direction] || f->direction == came_from_direction) {
                     f->roam_ticks_until_next_turn--;
                     if (f->roam_ticks_until_next_turn <= 0) {
