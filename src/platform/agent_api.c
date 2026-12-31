@@ -33,6 +33,7 @@ typedef int agent_socket;
 #include "building/menu.h"
 #include "building/storage.h"
 #include "building/type.h"
+#include "city/constants.h"
 #include "city/finance.h"
 #include "city/labor.h"
 #include "city/map.h"
@@ -769,7 +770,12 @@ static void reply_figures(int type_filter)
             continue;
         }
         json_raw("%s{\"id\":%u,\"type\":%d,\"name\":", first ? "" : ",", f->id, f->type);
-        json_game_string(lang_get_string(64, f->type));
+        if (f->type < FIGURE_WORK_CAMP_WORKER) {
+            json_game_string(lang_get_string(64, f->type));
+        } else {
+            // lang group 64 only names the original figure types, newer ones would get a random citizen name
+            json_raw("\"figure type %d\"", f->type);
+        }
         json_raw(",\"x\":%d,\"y\":%d,\"action\":%d,\"building\":%u,\"destination\":%u"
             ",\"resource\":%d,\"loads\":%d,\"wait\":%d}", f->x, f->y, f->action_state, f->building_id,
             f->destination_building_id, f->resource_id, f->loads_sold_or_carrying, f->wait_ticks);
@@ -804,6 +810,123 @@ static void reply_building_types(void)
         first = 0;
     }
     json_raw("]");
+    json_end();
+}
+
+static resource_type resource_from_name(const char *name)
+{
+    if (!name) {
+        return RESOURCE_NONE;
+    }
+    if (atoi(name) > 0) {
+        int r = atoi(name);
+        return r < RESOURCE_MAX ? (resource_type) r : RESOURCE_NONE;
+    }
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        const char *attr = resource_get_data(r)->xml_attr_name;
+        size_t length = strcspn(attr, "|");
+        if (strncmp(attr, name, length) == 0 && name[length] == 0) {
+            return r;
+        }
+    }
+    return RESOURCE_NONE;
+}
+
+static void reply_trade_status(void)
+{
+    json_begin_ok();
+    json_raw(",\"resources\":[");
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        int stored = city_resource_count_warehouses_amount(r);
+        if (resource_is_food(r)) {
+            stored += city_resource_count_food_on_granaries(r) / RESOURCE_ONE_LOAD;
+        }
+        json_raw("%s{\"id\":%d,\"name\":\"%s\",\"status\":%d,\"export_over\":%d,\"import_over\":%d"
+            ",\"stored_loads\":%d,\"can_import\":%d,\"can_export\":%d}", r == RESOURCE_MIN ? "" : ",", r,
+            resource_get_data(r)->xml_attr_name, city_resource_trade_status(r), city_resource_export_over(r),
+            city_resource_import_over(r), stored, empire_can_import_resource(r), empire_can_export_resource(r));
+    }
+    json_raw("]");
+    json_end();
+}
+
+/** Same as the trade advisor: status none, import or export, and how much to keep (export) or reach (import). */
+static void set_trade(const char *resource_name, const char *mode, const char *amount)
+{
+    resource_type r = resource_from_name(resource_name);
+    if (!r) {
+        reply_error("unknown resource %s", resource_name ? resource_name : "");
+        return;
+    }
+    int wanted = TRADE_STATUS_NONE;
+    if (mode && strcmp(mode, "import") == 0) {
+        wanted = TRADE_STATUS_IMPORT;
+    } else if (mode && strcmp(mode, "export") == 0) {
+        wanted = TRADE_STATUS_EXPORT;
+    } else if (mode && strcmp(mode, "none") != 0) {
+        reply_error("mode must be import, export or none");
+        return;
+    }
+    int current = city_resource_trade_status(r);
+    for (int bit = TRADE_STATUS_IMPORT; bit <= TRADE_STATUS_EXPORT; bit <<= 1) {
+        if ((current & bit) != (wanted & bit)) {
+            city_resource_cycle_trade_status(r, bit);
+        }
+    }
+    if (city_resource_trade_status(r) != wanted) {
+        reply_error("the empire offers no %s route for %s", wanted == TRADE_STATUS_IMPORT ? "import" : "export",
+            resource_name);
+        return;
+    }
+    if (amount) {
+        int value = atoi(amount);
+        if (wanted == TRADE_STATUS_EXPORT) {
+            city_resource_change_export_over(r, value - city_resource_export_over(r));
+        } else if (wanted == TRADE_STATUS_IMPORT) {
+            city_resource_change_import_over(r, value - city_resource_import_over(r));
+        }
+    }
+    reply_trade_status();
+}
+
+/** Same as the "open trade route" button of the empire window, including its cost in money and goods. */
+static void open_route(int city_id)
+{
+    if (!city_is_loaded()) {
+        reply_error("no city loaded");
+        return;
+    }
+    if (city_id < 0 || city_id >= empire_city_get_array_size() || !empire_city_get(city_id) ||
+        !empire_city_get(city_id)->in_use) {
+        reply_error("no empire city with id %d", city_id);
+        return;
+    }
+    const empire_city *city = empire_city_get(city_id);
+    if (city->type != EMPIRE_CITY_TRADE) {
+        reply_error("city %d is not a trade city", city_id);
+        return;
+    }
+    if (city->is_open) {
+        reply_error("the route to city %d is already open", city_id);
+        return;
+    }
+    const full_empire_object *full = empire_object_get_full(city->empire_object_id);
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        int stored = city_resource_count_warehouses_amount(r);
+        if (resource_is_food(r)) {
+            stored += city_resource_count_food_on_granaries(r) / RESOURCE_ONE_LOAD;
+        }
+        if (stored < full->route_resource_cost[r]) {
+            reply_error("opening this route needs %d loads of %s in storage", full->route_resource_cost[r],
+                resource_get_data(r)->xml_attr_name);
+            return;
+        }
+    }
+    int cost = city->cost_to_open;
+    empire_city_open_trade(city_id, 1);
+    building_menu_update();
+    json_begin_ok();
+    json_raw(",\"opened\":%d,\"cost\":%d,\"treasury\":%d", city_id, cost, city_finance_treasury());
     json_end();
 }
 
@@ -1098,6 +1221,19 @@ static int handle_request(char *line)
         reply_building((unsigned int) int_arg(&cursor, 0));
     } else if (strcmp(command, "building_types") == 0) {
         reply_building_types();
+    } else if (strcmp(command, "open_route") == 0) {
+        open_route(int_arg(&cursor, -1));
+    } else if (strcmp(command, "trade") == 0) {
+        const char *resource_name = next_token(&cursor);
+        const char *mode = next_token(&cursor);
+        const char *amount = next_token(&cursor);
+        if (!city_is_loaded()) {
+            reply_error("no city loaded");
+        } else if (!resource_name) {
+            reply_trade_status();
+        } else {
+            set_trade(resource_name, mode, amount);
+        }
     } else if (strcmp(command, "empire") == 0) {
         reply_empire();
     } else if (strcmp(command, "empire_scroll") == 0) {

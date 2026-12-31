@@ -56,6 +56,8 @@ AUGUSTUS_DATA=~/c3data uv run --script tools/agent_mcp/augustus_mcp.py
 | `figures [type]` | walkers alive in the city |
 | `center <x> <y>` | move the camera to a tile |
 | `tax <percent>` | set the tax rate |
+| `trade [resource import\|export\|none [loads]]` | trade advisor: list or set import/export and the amount to keep |
+| `open_route <city id>` | open a trade route like the empire window, paying its cost |
 | `pause` / `resume` / `speed <percent>` | real-time control |
 | `build <type> <x> <y> [<x2> <y2>]` | place a building the way the player would |
 | `buildings [type]` / `building <id>` / `building_types` | building data: workers, labour coverage, fire and collapse risk, stock, walker; houses also water, food, desirability and evolve status; farms and workshops their progress; granaries and warehouses the goods they refuse |
