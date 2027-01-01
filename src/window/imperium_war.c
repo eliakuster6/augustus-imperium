@@ -21,13 +21,13 @@
 #include "window/popup_dialog.h"
 
 #define NUM_PROVINCES (IMPERIUM_REGION_MAX - IMPERIUM_REGION_FREE_MAX)
-#define ROW_HEIGHT 21
-#define TABLE_Y 124
+#define ROW_HEIGHT 20
+#define TABLE_Y 136
 #define ROW_X 52
 #define ROW_WIDTH 536
 #define COLUMN_EMPIRE 60
-#define COLUMN_PROVINCE 190
-#define COLUMN_TERRAIN 330
+#define COLUMN_PROVINCE 206
+#define COLUMN_TERRAIN 336
 #define COLUMN_STATUS 430
 #define CONFIRM_TEXT_MAX 300
 
@@ -89,11 +89,11 @@ static void draw_foreground(void)
     text_draw_centered(translation_for(TR_IMPERIUM_WAR_TITLE), 48, 30, 544, FONT_LARGE_BLACK, 0);
     text_draw_multiline(translation_for(TR_IMPERIUM_WAR_REQUIREMENTS), 56, 58, 528, 0, FONT_NORMAL_BLACK, 0);
 
-    inner_panel_draw(48, 96, 34, 18);
-    text_draw(translation_for(TR_IMPERIUM_WAR_EMPIRE), COLUMN_EMPIRE, 104, FONT_NORMAL_WHITE, 0);
-    text_draw(translation_for(TR_IMPERIUM_WAR_PROVINCE), COLUMN_PROVINCE, 104, FONT_NORMAL_WHITE, 0);
-    text_draw(translation_for(TR_IMPERIUM_REALM_TERRAIN), COLUMN_TERRAIN, 104, FONT_NORMAL_WHITE, 0);
-    text_draw(translation_for(TR_IMPERIUM_REALM_STATUS), COLUMN_STATUS, 104, FONT_NORMAL_WHITE, 0);
+    inner_panel_draw(48, 110, 34, 17);
+    text_draw(translation_for(TR_IMPERIUM_WAR_EMPIRE), COLUMN_EMPIRE, 118, FONT_NORMAL_WHITE, 0);
+    text_draw(translation_for(TR_IMPERIUM_WAR_PROVINCE), COLUMN_PROVINCE, 118, FONT_NORMAL_WHITE, 0);
+    text_draw(translation_for(TR_IMPERIUM_REALM_TERRAIN), COLUMN_TERRAIN, 118, FONT_NORMAL_WHITE, 0);
+    text_draw(translation_for(TR_IMPERIUM_REALM_STATUS), COLUMN_STATUS, 118, FONT_NORMAL_WHITE, 0);
 
     for (int i = 0; i < NUM_PROVINCES; i++) {
         imperium_region region = IMPERIUM_REGION_FREE_MAX + i;

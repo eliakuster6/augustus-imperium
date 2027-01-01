@@ -24,6 +24,7 @@ static const uint8_t WAR_VARIABLE[] = "imperium_war";
 static const uint8_t WAVES_VARIABLE[] = "imperium_war_waves";
 static const uint8_t NEXT_WAVE_VARIABLE[] = "imperium_war_next";
 static const uint8_t ENEMY_VARIABLE[] = "imperium_war_enemy_months";
+static const uint8_t DESTROYED_VARIABLE[] = "imperium_war_destroyed";
 
 static int get_value(const uint8_t *name)
 {
@@ -136,6 +137,7 @@ void imperium_war_init(void)
     set_value(WAVES_VARIABLE, 0);
     set_value(NEXT_WAVE_VARIABLE, FIRST_WAVE_MONTHS);
     set_value(ENEMY_VARIABLE, 0);
+    set_value(DESTROYED_VARIABLE, 0);
 }
 
 void imperium_war_sync_with_realm(void)
@@ -215,8 +217,12 @@ static void send_wave(int wave)
         size = size * (100 + imperium_terrain_attack_size_bonus(terrain)) / 100;
     }
     // MAX_INVASION_POINTS: a random invasion point; the scenario's enemy is the empire's people
-    scenario_invasion_start_from_action(INVASION_TYPE_ENEMY_ARMY, size, MAX_INVASION_POINTS,
-        FORMATION_ATTACK_RANDOM, ENEMY_UNDEFINED);
+    if (!scenario_invasion_start_from_action(INVASION_TYPE_ENEMY_ARMY, size, MAX_INVASION_POINTS,
+        FORMATION_ATTACK_RANDOM, ENEMY_UNDEFINED)) {
+        // no army appeared on the map, so there is nothing to repel: try again next month
+        set_value(NEXT_WAVE_VARIABLE, 1);
+        return;
+    }
     set_value(WAVES_VARIABLE, wave + 1);
     set_value(NEXT_WAVE_VARIABLE, 0);
 }
@@ -251,6 +257,13 @@ static void conquer(void)
     city_message_post(1, MESSAGE_IMPERIUM_EMPIRE_DEFEATED, 0, 0);
 }
 
+void imperium_war_enemies_found_nothing(void)
+{
+    if (imperium_war_is_active()) {
+        set_value(DESTROYED_VARIABLE, 1);
+    }
+}
+
 int imperium_war_update_monthly(void)
 {
     if (!imperium_war_is_active()) {
@@ -266,6 +279,12 @@ int imperium_war_update_monthly(void)
         }
     } else {
         set_value(ENEMY_VARIABLE, 0);
+    }
+
+    if (!enemies_in_camp && get_value(DESTROYED_VARIABLE)) {
+        // the wave left on its own because nothing stands any more, nobody repelled it
+        lose();
+        return 1;
     }
 
     int next_wave = get_value(NEXT_WAVE_VARIABLE);

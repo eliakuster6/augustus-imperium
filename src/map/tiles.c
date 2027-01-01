@@ -1585,7 +1585,10 @@ void map_tiles_update_all_elevation_editor(void)
 static void remove_entry_exit_flag(const map_tile *tile)
 {
     // re-calculate grid_offset because the stored offset might be invalid
-    map_terrain_remove(map_grid_offset(tile->x, tile->y), TERRAIN_ROCK);
+    int grid_offset = map_grid_offset(tile->x, tile->y);
+    if (map_grid_is_valid_offset(grid_offset)) {
+        map_terrain_remove(grid_offset, TERRAIN_ROCK);
+    }
 }
 
 void map_tiles_remove_entry_exit_flags(void)

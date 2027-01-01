@@ -2606,7 +2606,7 @@ static translation_string all_strings[] = {
     {TR_IMPERIUM_MESSAGE_TITLE_EMPIRE_DEFEATED, "Ein großes Reich ist gefallen"},
     {TR_IMPERIUM_MESSAGE_TEXT_EMPIRE_DEFEATED, "Mit seiner letzten Provinz ist das ganze Reich an Rom gefallen. Das Volk feiert Ihren Triumph, und die Gunst des Kaisers steigt stark."},
     {TR_IMPERIUM_MESSAGE_TITLE_WAR_LOST, "Feldzug verloren"},
-    {TR_IMPERIUM_MESSAGE_TEXT_WAR_LOST, "Der Feind hält Ihr Heerlager seit über sechs Monaten besetzt. Der Feldzug ist gescheitert. Das Lager bleibt als unbefriedeter Außenposten bestehen; beginnen Sie im Reichsfenster einen neuen Feldzug, um es erneut zu versuchen."},
+    {TR_IMPERIUM_MESSAGE_TEXT_WAR_LOST, "Der Feind hat Ihr Heerlager zerstört oder hält es seit über sechs Monaten besetzt. Der Feldzug ist gescheitert. Das Lager bleibt als unbefriedeter Außenposten bestehen; beginnen Sie im Reichsfenster einen neuen Feldzug, um es erneut zu versuchen."},
     {TR_IMPERIUM_MESSAGE_TITLE_MUTINY, "Die Prätorianer meutern"},
     {TR_IMPERIUM_MESSAGE_TEXT_MUTINY, "Die Unzufriedenheit hat die Prätorianergarde erfasst. Ein Trupp meuternder Prätorianer marschiert auf die Stadt. Halten Sie ihn mit Ihren Legionen auf, bevor er Ihre besten Gebäude verwüstet. Eine höhere Gunst Caesars und eine bessere Stimmung im Volk halten die Garde treu."},
     {TR_IMPERIUM_MESSAGE_TITLE_RAIDERS_DRIVEN_OFF, "Plünderer vertrieben"},

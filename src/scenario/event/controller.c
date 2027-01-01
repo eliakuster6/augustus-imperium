@@ -660,7 +660,8 @@ static void formulas_load_state(buffer *buf)
 
     array_advance(scenario_formulas); // Advance once to skip index 0, which is reserved for invalid formulas
 
-    for (size_t i = 0; i < array_size; ++i) {
+    // The saved size includes index 0, which itself is not saved
+    for (size_t i = 1; i < array_size; ++i) {
         scenario_formula_t *formula = array_advance(scenario_formulas);
 
         unsigned int id = buffer_read_u32(buf);
@@ -708,7 +709,8 @@ static void texts_load_state(buffer *buf)
 
     array_advance(scenario_texts); // Advance once to skip index 0, which is reserved for invalid texts
 
-    for (size_t i = 0; i < array_size; ++i) {
+    // The saved size includes index 0, which itself is not saved
+    for (size_t i = 1; i < array_size; ++i) {
         scenario_text_t *text = array_advance(scenario_texts);
 
         unsigned int id = buffer_read_u32(buf);
@@ -757,7 +759,8 @@ static void decisions_load_state(buffer *buf)
 
     array_advance(scenario_decisions); // Advance once to skip index 0, which is reserved for invalid decisions
 
-    for (size_t i = 0; i < array_size; ++i) {
+    // The saved size includes index 0, which itself is not saved
+    for (size_t i = 1; i < array_size; ++i) {
         scenario_decision_t *decision = array_advance(scenario_decisions);
 
         unsigned int id = buffer_read_u32(buf);

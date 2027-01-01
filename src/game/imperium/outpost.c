@@ -114,7 +114,8 @@ int imperium_outpost_peace_months(void)
 int imperium_outpost_has_fort(void)
 {
     for (unsigned int i = 0; i < NUM_FORTS; i++) {
-        if (building_count_active(FORTS[i]) > 0) {
+        // forts have no workers, so building_count_active() never counts them
+        if (building_count_total(FORTS[i]) > 0) {
             return 1;
         }
     }
@@ -141,8 +142,12 @@ static void attack(void)
         size = ATTACK_MAX_SIZE;
     }
     // MAX_INVASION_POINTS: a random invasion point; the scenario's enemy has its graphics loaded
-    scenario_invasion_start_from_action(INVASION_TYPE_ENEMY_ARMY, size, MAX_INVASION_POINTS,
-        FORMATION_ATTACK_RANDOM, ENEMY_UNDEFINED);
+    if (!scenario_invasion_start_from_action(INVASION_TYPE_ENEMY_ARMY, size, MAX_INVASION_POINTS,
+        FORMATION_ATTACK_RANDOM, ENEMY_UNDEFINED)) {
+        // no army appeared on the map: try again next month
+        set_value(NEXT_ATTACK_VARIABLE, 1);
+        return;
+    }
     set_value(ATTACKS_VARIABLE, attacks + 1);
     int interval = random_between_from_stdlib(ATTACK_INTERVAL_MIN_MONTHS, ATTACK_INTERVAL_MAX_MONTHS + 1);
     if (terrain >= 0) {
@@ -181,10 +186,12 @@ void imperium_outpost_update_monthly(void)
     if (enemies_in_city) {
         int enemy_months = get_value(ENEMY_VARIABLE) + 1;
         set_value(ENEMY_VARIABLE, enemy_months);
-        if (enemy_months == IMPERIUM_OUTPOST_PLUNDER_MONTHS + 1) {
-            // the enemies were not stopped in time: the pacification starts over
+        if (enemy_months > IMPERIUM_OUTPOST_PLUNDER_MONTHS) {
+            // the enemies were not stopped in time: the pacification starts over once they are gone
             peace = 0;
-            city_message_post(1, MESSAGE_IMPERIUM_OUTPOST_PLUNDERED, 0, 0);
+            if (enemy_months == IMPERIUM_OUTPOST_PLUNDER_MONTHS + 1) {
+                city_message_post(1, MESSAGE_IMPERIUM_OUTPOST_PLUNDERED, 0, 0);
+            }
         }
     } else {
         set_value(ENEMY_VARIABLE, 0);

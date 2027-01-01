@@ -50,6 +50,9 @@
 #define CRISIS_SAVED_GROWTH_PERCENT 10
 #define CRISIS_TEXT_MAX 128
 
+// hundredths of a load that were not delivered yet, one variable per resource: the name goes on with the resource's
+#define PENDING_GOODS_VARIABLE "imperium_pending_"
+
 static const uint8_t CRISIS_PROVINCE_VARIABLE[] = "imperium_crisis_province";
 static const uint8_t CRISIS_DECISION_VARIABLE[] = "imperium_crisis_decision";
 static const uint8_t CRISIS_GOLD_VARIABLE[] = "imperium_crisis_gold";
@@ -65,8 +68,6 @@ static struct {
     int num_records;
     int is_loaded;
     province_record *parsing;
-    // hundredths of a load per resource that were not delivered yet (not saved)
-    int pending_goods[RESOURCE_MAX];
 } data;
 
 static int xml_start_province(void);
@@ -400,6 +401,47 @@ int campaign_provinces_send_recruits(int recruits)
     return sent;
 }
 
+static unsigned int get_variable(const uint8_t *name)
+{
+    unsigned int id = scenario_custom_variable_get_id_by_name(name);
+    if (!id) {
+        id = scenario_custom_variable_create(name, 0);
+    }
+    return id;
+}
+
+static int get_value(const uint8_t *name)
+{
+    unsigned int id = scenario_custom_variable_get_id_by_name(name);
+    return id ? scenario_custom_variable_get_value(id) : 0;
+}
+
+static void set_value(const uint8_t *name, int value)
+{
+    unsigned int id = get_variable(name);
+    if (id) {
+        scenario_custom_variable_set_value(id, value);
+    }
+}
+
+static const uint8_t *pending_goods_variable(resource_type r)
+{
+    static char name[64];
+    const char *resource = resource_get_data(r)->xml_attr_name;
+    snprintf(name, sizeof(name), "%s%s", PENDING_GOODS_VARIABLE, resource ? resource : "");
+    return string_from_ascii(name);
+}
+
+static int pending_goods(resource_type r)
+{
+    return get_value(pending_goods_variable(r));
+}
+
+static void set_pending_goods(resource_type r, int amount)
+{
+    set_value(pending_goods_variable(r), amount);
+}
+
 static int delivery_share(void)
 {
     return imperium_realm_is_active() ? imperium_realm_delivery_share() : 1;
@@ -430,12 +472,15 @@ static void deliver(void)
         delivered_anything = 1;
     }
     for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
-        data.pending_goods[r] += goods[r];
-        int loads = data.pending_goods[r] / 100;
+        if (goods[r] <= 0) {
+            continue;
+        }
+        int pending = pending_goods(r) + goods[r];
+        int loads = pending / 100;
+        set_pending_goods(r, pending % 100);
         if (loads <= 0) {
             continue;
         }
-        data.pending_goods[r] -= loads * 100;
         if (campaign_provinces_deliver_goods(r, loads) > 0) {
             delivered_anything = 1;
         }
@@ -450,29 +495,6 @@ static void deliver(void)
 }
 
 /* Crisis: a province is threatened and asks the governor for help */
-
-static unsigned int get_variable(const uint8_t *name)
-{
-    unsigned int id = scenario_custom_variable_get_id_by_name(name);
-    if (!id) {
-        id = scenario_custom_variable_create(name, 0);
-    }
-    return id;
-}
-
-static int get_value(const uint8_t *name)
-{
-    unsigned int id = scenario_custom_variable_get_id_by_name(name);
-    return id ? scenario_custom_variable_get_value(id) : 0;
-}
-
-static void set_value(const uint8_t *name, int value)
-{
-    unsigned int id = get_variable(name);
-    if (id) {
-        scenario_custom_variable_set_value(id, value);
-    }
-}
 
 int campaign_provinces_crisis_scenario(void)
 {

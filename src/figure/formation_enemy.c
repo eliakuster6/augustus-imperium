@@ -14,6 +14,7 @@
 #include "figure/formation.h"
 #include "figure/formation_layout.h"
 #include "figure/route.h"
+#include "game/imperium/war.h"
 #include "map/figure.h"
 #include "map/grid.h"
 #include "map/routing.h"
@@ -251,10 +252,17 @@ int formation_rioter_get_target_building_for_robbery(int x, int y, int *x_tile, 
 static int set_enemy_target_building(formation *m)
 {
     int attack = m->attack_type;
-    if (attack == FORMATION_ATTACK_RANDOM) {
-        attack = random_byte() & 3;
+    int is_random = attack == FORMATION_ATTACK_RANDOM;
+    if (is_random) {
+        // the same target for the whole invasion: this runs again and again while the army is on the map
+        attack = m->invasion_sequence & 3;
     }
     building *best_building = get_best_and_closest_building(m->x_home, m->y_home, ENEMY_ATTACK_PRIORITY[attack], 100);
+    // an army without a fixed target only leaves when there is nothing at all left to attack
+    for (int i = 1; is_random && !best_building && i < 4; i++) {
+        best_building = get_best_and_closest_building(m->x_home, m->y_home,
+            ENEMY_ATTACK_PRIORITY[(attack + i) & 3], 100);
+    }
 
     if (!best_building) {
         // no target buildings left: take rioter attack priority
@@ -607,6 +615,11 @@ static void update_enemy_movement(formation *m, int roman_distance)
         map_grid_bound(&x_offset, &y_offset);
         int x_tile, y_tile;
         if (formation_enemy_move_formation_to(m, x_offset, y_offset, &x_tile, &y_tile)) {
+            if (army->destination_building_id && calc_maximum_distance(m->x_home, m->y_home, x_tile, y_tile) <= 1) {
+                // already as close as the whole formation gets: without this it would stand next to the building for good
+                x_tile = army->destination_x;
+                y_tile = army->destination_y;
+            }
             formation_set_destination(m, x_tile, y_tile);
         }
     }
@@ -687,6 +700,7 @@ static void update_enemy_formation(formation *m, int *roman_distance)
             if (!set_enemy_target_building(m) && !army->started_retreating && formation_fully_in_city(m)) {
                 city_message_post(1, MESSAGE_ENEMIES_LEAVING, 0, 0);
                 army->started_retreating = 1;
+                imperium_war_enemies_found_nothing();
             }
             army->destination_x = m->destination_x;
             army->destination_y = m->destination_y;

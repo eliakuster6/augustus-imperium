@@ -22,6 +22,12 @@ void figure_movement_move_ticks_with_percentage(figure *f, int num_ticks, int ti
 
 void figure_movement_move_ticks_tower_sentry(figure *f, int num_ticks);
 
+/**
+ * Imperium: whether roamers of this type go straight on at crossings and walk without a length limit.
+ * The others turn at crossings and return to their building.
+ */
+int figure_movement_roams_forever(figure_type type);
+
 void figure_movement_roam_ticks(figure *f, int num_ticks);
 
 void figure_movement_follow_ticks(figure *f, int num_ticks);

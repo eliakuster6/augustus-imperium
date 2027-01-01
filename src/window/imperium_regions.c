@@ -22,7 +22,7 @@
 #include "window/popup_dialog.h"
 
 #define ROW_HEIGHT 22
-#define TABLE_Y 112
+#define TABLE_Y 110
 #define ROW_X 52
 #define ROW_WIDTH 536
 #define COLUMN_NAME 60
@@ -85,7 +85,7 @@ static void draw_foreground(void)
     text_draw_centered(translation_for(TR_IMPERIUM_REGIONS_TITLE), 48, 30, 544, FONT_LARGE_BLACK, 0);
     text_draw_multiline(translation_for(TR_IMPERIUM_REGIONS_COST), 56, 62, 528, 0, FONT_NORMAL_BLACK, 0);
 
-    inner_panel_draw(48, 88, 34, 19);
+    inner_panel_draw(48, 98, 34, 18);
     for (int i = 0; i < IMPERIUM_REGION_FREE_MAX; i++) {
         imperium_region region = i;
         imperium_terrain_type terrain = imperium_region_terrain(region);

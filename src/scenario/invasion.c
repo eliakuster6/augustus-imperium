@@ -62,6 +62,16 @@ static const int ENEMY_ID_TO_ENEMY_TYPE[20] = {
     ENEMY_6_SELEUCID
 };
 
+int scenario_invasion_enemy_id_for_type(enemy_type_t type)
+{
+    for (int id = 0; id < (int) (sizeof(ENEMY_ID_TO_ENEMY_TYPE) / sizeof(ENEMY_ID_TO_ENEMY_TYPE[0])); id++) {
+        if (ENEMY_ID_TO_ENEMY_TYPE[id] == (int) type) {
+            return id;
+        }
+    }
+    return 0;
+}
+
 static const int LOCAL_UPRISING_NUM_ENEMIES[20] = {
     0, 0, 0, 0, 0, 3, 3, 3, 0, 6, 6, 6, 6, 6, 9, 9, 9, 9, 9, 9
 };
@@ -766,11 +776,11 @@ void scenario_invasion_start_from_cheat(void)
     }
 }
 
-void scenario_invasion_start_from_action(invasion_type_enum invasion_type, int size, int invasion_point,
+int scenario_invasion_start_from_action(invasion_type_enum invasion_type, int size, int invasion_point,
     formation_attack_enum attack_type, enemy_type_t enemy_id)
 {
     if (game_cheat_disabled_invasions()) { // invasions disabled 
-        return;
+        return 0;
     }
     if (attack_type > FORMATION_ATTACK_RANDOM) {
         attack_type = FORMATION_ATTACK_RANDOM;
@@ -780,6 +790,7 @@ void scenario_invasion_start_from_action(invasion_type_enum invasion_type, int s
     if (data.last_action_army_id < ACTION_ARMY_ID_START || data.last_action_army_id >= MAX_ENEMY_ARMIES) {
         data.last_action_army_id = ACTION_ARMY_ID_START;
     }
+    int grid_offset = 0;
     switch (invasion_type) {
         case INVASION_TYPE_ENEMY_ARMY:
         {
@@ -787,9 +798,9 @@ void scenario_invasion_start_from_action(invasion_type_enum invasion_type, int s
                 enemy_id = scenario.enemy_id;
             }
             enemy_army_clear(data.last_action_army_id);
-            int grid_offset = start_invasion(ENEMY_ID_TO_ENEMY_TYPE[enemy_id], size,
+            grid_offset = start_invasion(ENEMY_ID_TO_ENEMY_TYPE[enemy_id], size,
                 invasion_point, attack_type, data.last_action_army_id);
-            if (grid_offset) {
+            if (grid_offset > 0) {
                 if (ENEMY_ID_TO_ENEMY_TYPE[enemy_id] > BARBARIAN_ENEMY_TYPE_MAX) {
                     city_message_post(1, MESSAGE_ENEMY_ARMY_ATTACK, data.last_internal_invasion_id, grid_offset);
                 } else {
@@ -801,7 +812,7 @@ void scenario_invasion_start_from_action(invasion_type_enum invasion_type, int s
         case INVASION_TYPE_CAESAR:
         {
             city_emperor_force_attack(size);
-            break;
+            return 1;
         }
         case INVASION_TYPE_LOCAL_UPRISING:
         {
@@ -809,9 +820,9 @@ void scenario_invasion_start_from_action(invasion_type_enum invasion_type, int s
                 enemy_id = ENEMY_0_BARBARIAN;
             }
             enemy_army_clear(data.last_action_army_id);
-            int grid_offset = start_invasion(ENEMY_ID_TO_ENEMY_TYPE[enemy_id], size,
+            grid_offset = start_invasion(ENEMY_ID_TO_ENEMY_TYPE[enemy_id], size,
                 invasion_point, attack_type, data.last_action_army_id);
-            if (grid_offset) {
+            if (grid_offset > 0) {
                 city_message_post(1, MESSAGE_LOCAL_UPRISING, data.last_internal_invasion_id, grid_offset);
             }
             break;
@@ -819,8 +830,8 @@ void scenario_invasion_start_from_action(invasion_type_enum invasion_type, int s
         case INVASION_TYPE_MARS_NATIVES:
         {
             enemy_army_clear(data.last_action_army_id);
-            int grid_offset = start_invasion(ENEMY_0_BARBARIAN, size, 8, attack_type, data.last_action_army_id);
-            if (grid_offset) {
+            grid_offset = start_invasion(ENEMY_0_BARBARIAN, size, 8, attack_type, data.last_action_army_id);
+            if (grid_offset > 0) {
                 city_message_post(1, MESSAGE_LOCAL_UPRISING_MARS, data.last_internal_invasion_id, grid_offset);
             }
             break;
@@ -828,6 +839,7 @@ void scenario_invasion_start_from_action(invasion_type_enum invasion_type, int s
         default:
             break;
     }
+    return grid_offset > 0;
 }
 
 void scenario_invasion_start_from_console(invasion_type_enum invasion_type, int size, int invasion_point)
