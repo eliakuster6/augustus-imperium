@@ -556,8 +556,20 @@ void figure_movement_follow_ticks_with_percentage(figure *f, int num_ticks, int 
 int figure_movement_roams_forever(figure_type type)
 {
     // Prefects and engineers keep their rounds around their building: without them the streets that lie off the
-    // straight roads burn down and collapse
-    return type != FIGURE_PREFECT && type != FIGURE_ENGINEER;
+    // straight roads burn down and collapse.
+    // Passers-by and labor seekers go home as well: nothing limits how many of them a building sends out, so they would
+    // fill the streets if they never left
+    switch (type) {
+        case FIGURE_PREFECT:
+        case FIGURE_ENGINEER:
+        case FIGURE_DOG:
+        case FIGURE_PLEBIAN:
+        case FIGURE_PATRICIAN:
+        case FIGURE_LABOR_SEEKER:
+            return 0;
+        default:
+            return 1;
+    }
 }
 
 void figure_movement_roam_ticks(figure *f, int num_ticks)

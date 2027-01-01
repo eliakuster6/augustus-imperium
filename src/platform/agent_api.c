@@ -73,6 +73,7 @@ typedef int agent_socket;
 #include "map/desirability.h"
 #include "map/grid.h"
 #include "map/terrain.h"
+#include "platform/keyboard_input.h"
 #include "platform/screen.h"
 #include "scenario/property.h"
 #include "scenario/request.h"
@@ -377,7 +378,8 @@ static void push_text(const char *text)
     }
     memcpy(event.text.text, text, length);
     event.text.text[length] = 0;
-    SDL_PushEvent(&event);
+    // not through the event queue: SDL_PushEvent crashes on text events with sdl2-compat
+    platform_handle_text(&event.text);
 }
 
 // ---------------------------------------------------------------------------------------------------------------

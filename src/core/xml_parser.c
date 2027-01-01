@@ -140,6 +140,37 @@ static const xml_parser_element *get_element_from_name(const char *name)
     return 0;
 }
 
+/** Replaces the predefined XML entities. The text only gets shorter, so this works in place. */
+static void decode_entities(char *text)
+{
+    static const struct {
+        const char *name;
+        char character;
+    } ENTITIES[] = {
+        { "&quot;", '"' }, { "&amp;", '&' }, { "&apos;", '\'' }, { "&lt;", '<' }, { "&gt;", '>' }
+    };
+    char *dst = strchr(text, '&');
+    if (!dst) {
+        return;
+    }
+    const char *src = dst;
+    while (*src) {
+        char character = *src;
+        size_t length = 1;
+        for (size_t i = 0; *src == '&' && i < sizeof(ENTITIES) / sizeof(ENTITIES[0]); i++) {
+            size_t name_length = strlen(ENTITIES[i].name);
+            if (strncmp(src, ENTITIES[i].name, name_length) == 0) {
+                character = ENTITIES[i].character;
+                length = name_length;
+                break;
+            }
+        }
+        *dst++ = character;
+        src += length;
+    }
+    *dst = 0;
+}
+
 static int handle_attribute_value(const sxmltok_t *first, int limit)
 {
     int position = 0;
@@ -153,6 +184,7 @@ static int handle_attribute_value(const sxmltok_t *first, int limit)
     }
     if (position) {
         data.buffer.data[position] = 0;
+        decode_entities(data.buffer.data + first->startpos);
     }
     return i;
 }
