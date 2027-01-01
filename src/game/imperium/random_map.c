@@ -18,6 +18,7 @@
 #include "platform/file_manager.h"
 #include "scenario/editor.h"
 #include "scenario/editor_map.h"
+#include "scenario/invasion.h"
 #include "scenario/property.h"
 #include "scenario/scenario.h"
 
@@ -107,7 +108,7 @@ static void apply_settings(imperium_terrain_type type, imperium_map_size size, i
     scenario_change_climate(imperium_terrain_climate(type));
     scenario_editor_toggle_open_play();
     scenario_editor_set_start_year(start_year);
-    scenario_editor_set_enemy(enemy);
+    scenario_editor_set_enemy(scenario_invasion_enemy_id_for_type(enemy));
     scenario_editor_set_initial_funds(size == IMPERIUM_MAP_SIZE_CAPITAL ? INITIAL_FUNDS_CAPITAL : INITIAL_FUNDS_OUTPOST);
     scenario_editor_set_rescue_loan(RESCUE_LOAN);
     scenario_editor_update_brief_description(translation_for(imperium_terrain_name(type)));
@@ -122,6 +123,8 @@ static int write_scenario(imperium_terrain_type type, imperium_map_size size, ui
         return 0;
     }
     game_file_editor_create_blank_map(size == IMPERIUM_MAP_SIZE_CAPITAL ? EDITOR_MAP_SIZE_160 : EDITOR_MAP_SIZE_100);
+    // the flags of the city played before may lie outside this map
+    city_map_clear_flags();
     apply_settings(type, size, start_year, enemy);
     apply_tiles();
     apply_points();
@@ -139,13 +142,16 @@ int imperium_random_map_start(imperium_terrain_type type, imperium_map_size size
     scenario_settings_init();
     scenario_set_name(string_from_ascii(RANDOM_MAP_NAME));
     scenario_set_custom(2);
-    scenario_set_player_name(lang_get_string(9, 5));
     int started = game_file_start_scenario_by_name(string_from_ascii(RANDOM_MAP_NAME));
     // the map file is only needed to start the scenario
     platform_file_manager_remove_file(dir_append_location(RANDOM_MAP_FILE, PATH_LOCATION_SCENARIO));
     if (!started) {
         log_error("Imperium: unable to start the random map", 0, 0);
         return 0;
+    }
+    if (!*scenario_player_name()) {
+        // no name chosen in the settings: messages would be addressed to nobody
+        scenario_set_player_name(lang_get_string(9, 5));
     }
     imperium_random_map_apply_terrain_resources(type);
     return 1;

@@ -50,6 +50,8 @@ static struct {
     int candidates[MAX_TILES];
     int visit_mark[MAX_TILES];
     int visit_round;
+    int way_cost[MAX_TILES];
+    int previous[MAX_TILES];
 } g;
 
 // --- random numbers ---
@@ -94,6 +96,12 @@ static uint8_t *tile(int x, int y)
 static int is_passable(int t)
 {
     return t != GEN_TILE_WATER && t != GEN_TILE_ROCK;
+}
+
+/** Whether the game lets people walk over the tile. Trees, shrubs and marsh have to be cleared first. */
+static int is_open(int t)
+{
+    return t == GEN_TILE_LAND || t == GEN_TILE_MEADOW;
 }
 
 static int count_water_neighbours(int x, int y)
@@ -425,6 +433,115 @@ static int open_candidate(int count, int chosen, int land_size)
     return best;
 }
 
+/**
+ * Clears a way through trees, shrubs and marsh between two points of the same land, along the route with the
+ * fewest tiles to clear. The way is three tiles wide where there is no water or rock.
+ */
+static void open_way(int from, int to)
+{
+    static const int DX[4] = { 1, -1, 0, 0 };
+    static const int DY[4] = { 0, 0, 1, -1 };
+    // shortest path where only blocked tiles cost something: the open ones go to the current list, blocked ones to
+    // the list of the next round
+    static int next_round[MAX_TILES];
+    for (int i = 0; i < g.w * g.h; i++) {
+        g.previous[i] = -1;
+        g.way_cost[i] = MAX_TILES;
+    }
+    int current = 0;
+    int count = 1;
+    int next_count = 0;
+    g.queue[0] = from;
+    g.previous[from] = from;
+    g.way_cost[from] = 0;
+    for (int cost = 0; count > 0; cost++) {
+        for (current = 0; current < count; current++) {
+            int i = g.queue[current];
+            if (g.way_cost[i] != cost) {
+                continue;
+            }
+            for (int d = 0; d < 4; d++) {
+                int nx = i % g.w + DX[d];
+                int ny = i / g.w + DY[d];
+                if (!is_inside(nx, ny)) {
+                    continue;
+                }
+                int n = offset(nx, ny);
+                int t = g.r->tiles[n];
+                int n_cost = cost + !is_open(t);
+                if (!is_passable(t) || g.way_cost[n] <= n_cost) {
+                    continue;
+                }
+                g.way_cost[n] = n_cost;
+                g.previous[n] = i;
+                if (n_cost == cost) {
+                    g.queue[count++] = n;
+                } else {
+                    next_round[next_count++] = n;
+                }
+            }
+        }
+        memcpy(g.queue, next_round, sizeof(int) * next_count);
+        count = next_count;
+        next_count = 0;
+    }
+    if (g.previous[to] < 0 || g.way_cost[to] == 0) {
+        return;
+    }
+    for (int i = to; ; i = g.previous[i]) {
+        // only where something is in the way: meadows next to an open way stay
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                int x = i % g.w + dx;
+                int y = i / g.w + dy;
+                if (is_inside(x, y) && is_passable(*tile(x, y)) && !is_open(*tile(x, y))) {
+                    *tile(x, y) = GEN_TILE_LAND;
+                }
+            }
+        }
+        if (i == from) {
+            break;
+        }
+    }
+}
+
+/**
+ * Makes sure that people can walk from the entry to the exit and enemies from their invasion points to the entry,
+ * also with the flags of entry and exit on the map.
+ */
+static void open_ways(void)
+{
+    int entry = offset(g.r->entry.x, g.r->entry.y);
+    int exit_point = offset(g.r->exit.x, g.r->exit.y);
+    // clearing tiles can move a flag that had no place right next to its point: then look again
+    for (int pass = 0; pass < 4; pass++) {
+        int entry_flag = flag_offset(g.r->entry.x, g.r->entry.y);
+        uint8_t entry_tile = entry_flag >= 0 ? g.r->tiles[entry_flag] : 0;
+        if (entry_flag >= 0) {
+            g.r->tiles[entry_flag] = GEN_TILE_ROCK;
+        }
+        int exit_flag = flag_offset(g.r->exit.x, g.r->exit.y);
+        uint8_t exit_tile = exit_flag >= 0 ? g.r->tiles[exit_flag] : 0;
+        if (exit_flag >= 0) {
+            g.r->tiles[exit_flag] = GEN_TILE_ROCK;
+        }
+        open_way(entry, exit_point);
+        for (int i = 0; i < g.r->num_invasion; i++) {
+            open_way(offset(g.r->invasion[i].x, g.r->invasion[i].y), entry);
+        }
+        if (exit_flag >= 0) {
+            g.r->tiles[exit_flag] = exit_tile;
+        }
+        if (entry_flag >= 0) {
+            g.r->tiles[entry_flag] = entry_tile;
+        }
+        if (flag_offset(g.r->entry.x, g.r->entry.y) == entry_flag &&
+            flag_offset(g.r->exit.x, g.r->exit.y) == exit_flag) {
+            break;
+        }
+    }
+}
+
 static void shuffle_candidates(int count)
 {
     for (int i = count - 1; i > 0; i--) {
@@ -537,7 +654,11 @@ static int place_land_points(void)
         max_invasion = MAP_GENERATOR_MAX_INVASION_POINTS;
     }
     g.r->num_invasion = choose_spread_points(count, g.r->invasion, max_invasion, min_distance, avoid, 2,
-        g.type == IMPERIUM_TERRAIN_ISLAND ? 0 : 10);
+        g.type == IMPERIUM_TERRAIN_ISLAND ? 3 : 10);
+    for (int i = 0; i < g.r->num_invasion; i++) {
+        clear_around(g.r->invasion[i]);
+    }
+    open_ways();
 
     count = 0;
     for (int i = 0; i < g.w * g.h; i++) {

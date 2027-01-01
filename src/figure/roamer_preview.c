@@ -249,7 +249,8 @@ void figure_roamer_preview_create(building_type b_type, int x, int y)
 
     int roam_length = roam_length_for_figure_type(fig_type);
 
-    int should_return = 0; // Imperium: roamers never turn home, they walk on until they die
+    // Imperium: most roamers never turn home, they walk on until they die
+    int should_return = !figure_movement_roams_forever(fig_type);
 
     for (int i = 0; i < TOTAL_ROAMERS; i++) {
         figure roamer;

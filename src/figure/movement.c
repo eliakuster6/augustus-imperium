@@ -553,12 +553,20 @@ void figure_movement_follow_ticks_with_percentage(figure *f, int num_ticks, int 
     }
 }
 
+int figure_movement_roams_forever(figure_type type)
+{
+    // Prefects and engineers keep their rounds around their building: without them the streets that lie off the
+    // straight roads burn down and collapse
+    return type != FIGURE_PREFECT && type != FIGURE_ENGINEER;
+}
+
 void figure_movement_roam_ticks(figure *f, int num_ticks)
 {
+    int roams_forever = figure_movement_roams_forever(f->type);
     // Imperium: roamers walk without a length limit. The caller counts roam_length up and sends the
     // figure home once it reaches max_roam_length, so keep it at zero unless the walk was ended below
     // because there is no road left. The roamer preview counts its own steps and keeps its limit.
-    if (f->faction_id != FIGURE_FACTION_ROAMER_PREVIEW && f->roam_length < f->max_roam_length) {
+    if (roams_forever && f->faction_id != FIGURE_FACTION_ROAMER_PREVIEW && f->roam_length < f->max_roam_length) {
         f->roam_length = 0;
     }
     if (f->roam_choose_destination == 0) {
@@ -651,7 +659,7 @@ void figure_movement_roam_ticks(figure *f, int num_ticks)
                 } while (dir++ < 4);
             } else { // > 2 road tiles
                 // Imperium: go straight on at crossings, only turn where the road ends ahead
-                if (!road_tiles[f->direction] || f->direction == came_from_direction) {
+                if (!roams_forever || !road_tiles[f->direction] || f->direction == came_from_direction) {
                     f->direction = (f->roam_random_counter + map_random_get(f->grid_offset)) & 6;
                 }
                 if (!road_tiles[f->direction] || f->direction == came_from_direction) {

@@ -78,7 +78,15 @@ int scenario_invasion_start_raid(int size);
 
 void scenario_invasion_start_from_cheat(void);
 
-void scenario_invasion_start_from_action(invasion_type_enum invasion_type, int size, int invasion_point, formation_attack_enum attack_type, enemy_type_t enemy_id);
+/**
+ * The scenario's enemy (scenario_editor_set_enemy) whose armies are of the given type.
+ */
+int scenario_invasion_enemy_id_for_type(enemy_type_t type);
+
+/**
+ * @return 1 if the army was sent, 0 if it could not appear on the map
+ */
+int scenario_invasion_start_from_action(invasion_type_enum invasion_type, int size, int invasion_point, formation_attack_enum attack_type, enemy_type_t enemy_id);
 void scenario_invasion_start_from_console(invasion_type_enum invasion_type, int size, int invasion_point);
 
 void scenario_invasion_process(void);

@@ -37,7 +37,10 @@ int house_population_remove_from_city(int num_people)
 {
     int removed = 0;
     int building_id = city_population_last_used_house_remove();
-    for (int i = 1; i < 4 * building_count() && removed < num_people; i++) {
+    // one person per house and round, until enough people left or all houses are empty
+    int houses_without_people = 0;
+    while (removed < num_people && houses_without_people < building_count()) {
+        houses_without_people++;
         if (++building_id >= building_count()) {
             building_id = 1;
         }
@@ -47,6 +50,7 @@ int house_population_remove_from_city(int num_people)
             if (b->house_population > 0) {
                 ++removed;
                 --b->house_population;
+                houses_without_people = 0;
             }
         }
     }

@@ -52,6 +52,13 @@ int city_map_set_exit_flag(int x, int y)
     return set_tile(&city_data.map.exit_flag, x, y);
 }
 
+void city_map_clear_flags(void)
+{
+    static const map_tile NONE = { 0 };
+    city_data.map.entry_flag = NONE;
+    city_data.map.exit_flag = NONE;
+}
+
 int city_map_road_network_index(int network_id)
 {
     for (int n = 0; n < 10; n++) {

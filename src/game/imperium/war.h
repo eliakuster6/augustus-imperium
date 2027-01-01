@@ -92,4 +92,10 @@ int imperium_war_months_to_next_wave(void);
  */
 int imperium_war_update_monthly(void);
 
+/**
+ * An enemy army leaves because there is nothing left to attack: the war camp is destroyed. This loses the
+ * campaign, instead of counting as a repelled wave.
+ */
+void imperium_war_enemies_found_nothing(void);
+
 #endif // GAME_IMPERIUM_WAR_H

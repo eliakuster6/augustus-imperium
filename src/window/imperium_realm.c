@@ -30,8 +30,10 @@
 #include <string.h>
 #include <time.h>
 
-#define ROW_HEIGHT 20
-#define TABLE_Y 108
+#define STATE_Y 70
+#define HEADER_Y 95
+#define ROW_HEIGHT 19
+#define TABLE_Y 114
 #define COLUMN_NAME 60
 #define COLUMN_TERRAIN 200
 #define COLUMN_STATUS 300
@@ -187,15 +189,15 @@ static void draw_city_state(void)
     if (imperium_war_is_active()) {
         int next = imperium_war_months_to_next_wave();
         int wave = imperium_war_waves_sent() + (next > 0 ? 1 : 0);
-        int width = text_draw(translation_for(TR_IMPERIUM_WAR_STATUS), 56, 64, FONT_NORMAL_BLACK, 0);
-        width += text_draw_number(wave, '@', "", 56 + width, 64, FONT_NORMAL_BLACK, 0);
-        width += text_draw(translation_for(TR_IMPERIUM_WAR_STATUS_OF), 56 + width, 64, FONT_NORMAL_BLACK, 0);
+        int width = text_draw(translation_for(TR_IMPERIUM_WAR_STATUS), 56, STATE_Y, FONT_NORMAL_BLACK, 0);
+        width += text_draw_number(wave, '@', "", 56 + width, STATE_Y, FONT_NORMAL_BLACK, 0);
+        width += text_draw(translation_for(TR_IMPERIUM_WAR_STATUS_OF), 56 + width, STATE_Y, FONT_NORMAL_BLACK, 0);
         if (next > 0) {
-            width += text_draw(translation_for(TR_IMPERIUM_WAR_STATUS_NEXT), 56 + width, 64, FONT_NORMAL_BLACK, 0);
-            width += text_draw_number(next, '@', "", 56 + width, 64, FONT_NORMAL_BLACK, 0);
-            text_draw(translation_for(TR_IMPERIUM_WAR_STATUS_MONTHS), 56 + width, 64, FONT_NORMAL_BLACK, 0);
+            width += text_draw(translation_for(TR_IMPERIUM_WAR_STATUS_NEXT), 56 + width, STATE_Y, FONT_NORMAL_BLACK, 0);
+            width += text_draw_number(next, '@', "", 56 + width, STATE_Y, FONT_NORMAL_BLACK, 0);
+            text_draw(translation_for(TR_IMPERIUM_WAR_STATUS_MONTHS), 56 + width, STATE_Y, FONT_NORMAL_BLACK, 0);
         } else {
-            text_draw(translation_for(TR_IMPERIUM_WAR_STATUS_ATTACKING), 56 + width, 64, FONT_NORMAL_BLACK, 0);
+            text_draw(translation_for(TR_IMPERIUM_WAR_STATUS_ATTACKING), 56 + width, STATE_Y, FONT_NORMAL_BLACK, 0);
         }
         return;
     }
@@ -204,14 +206,14 @@ static void draw_city_state(void)
     }
     const imperium_city *city = imperium_realm_current_city();
     if (city && city->region >= IMPERIUM_REGION_FREE_MAX) {
-        text_draw(translation_for(TR_IMPERIUM_WAR_FAILED_HINT), 56, 64, FONT_NORMAL_BLACK, 0);
+        text_draw(translation_for(TR_IMPERIUM_WAR_FAILED_HINT), 56, STATE_Y, FONT_NORMAL_BLACK, 0);
         return;
     }
-    int width = text_draw(translation_for(TR_IMPERIUM_PACIFICATION), 56, 64, FONT_NORMAL_BLACK, 0);
-    width += text_draw_number(imperium_outpost_peace_months(), '@', "", 56 + width, 64, FONT_NORMAL_BLACK, 0);
-    width += text_draw(translation_for(TR_IMPERIUM_PACIFICATION_MONTHS), 56 + width, 64, FONT_NORMAL_BLACK, 0);
+    int width = text_draw(translation_for(TR_IMPERIUM_PACIFICATION), 56, STATE_Y, FONT_NORMAL_BLACK, 0);
+    width += text_draw_number(imperium_outpost_peace_months(), '@', "", 56 + width, STATE_Y, FONT_NORMAL_BLACK, 0);
+    width += text_draw(translation_for(TR_IMPERIUM_PACIFICATION_MONTHS), 56 + width, STATE_Y, FONT_NORMAL_BLACK, 0);
     text_draw(translation_for(imperium_outpost_has_fort() ? TR_IMPERIUM_FORT_YES : TR_IMPERIUM_FORT_NO),
-        56 + width, 64, FONT_NORMAL_BLACK, 0);
+        56 + width, STATE_Y, FONT_NORMAL_BLACK, 0);
 }
 
 static void draw_utf8(const char *utf8, int x, int y, font_t font)
@@ -289,14 +291,14 @@ static void draw_foreground(void)
     }
     uint8_t title[IMPERIUM_NAME_MAX];
     encoding_from_utf8(realm->name, title, IMPERIUM_NAME_MAX);
-    text_draw_centered(title, 48, 46, 544, FONT_LARGE_BLACK, 0);
+    text_draw_centered(title, 48, 40, 544, FONT_LARGE_BLACK, 0);
     draw_city_state();
 
-    inner_panel_draw(48, 80, 34, 16);
-    text_draw(translation_for(TR_IMPERIUM_REALM_CITY), COLUMN_NAME, 88, FONT_NORMAL_WHITE, 0);
-    text_draw(translation_for(TR_IMPERIUM_REALM_TERRAIN), COLUMN_TERRAIN, 88, FONT_NORMAL_WHITE, 0);
-    text_draw(translation_for(TR_IMPERIUM_REALM_STATUS), COLUMN_STATUS, 88, FONT_NORMAL_WHITE, 0);
-    text_draw(translation_for(TR_IMPERIUM_REALM_POPULATION), COLUMN_POPULATION, 88, FONT_NORMAL_WHITE, 0);
+    inner_panel_draw(48, 88, 34, 15);
+    text_draw(translation_for(TR_IMPERIUM_REALM_CITY), COLUMN_NAME, HEADER_Y, FONT_NORMAL_WHITE, 0);
+    text_draw(translation_for(TR_IMPERIUM_REALM_TERRAIN), COLUMN_TERRAIN, HEADER_Y, FONT_NORMAL_WHITE, 0);
+    text_draw(translation_for(TR_IMPERIUM_REALM_STATUS), COLUMN_STATUS, HEADER_Y, FONT_NORMAL_WHITE, 0);
+    text_draw(translation_for(TR_IMPERIUM_REALM_POPULATION), COLUMN_POPULATION, HEADER_Y, FONT_NORMAL_WHITE, 0);
 
     int pages = num_pages(realm);
     if (data.page >= pages) {

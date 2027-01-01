@@ -1,12 +1,14 @@
 #include "realm.h"
 
 #include "building/warehouse.h"
+#include "city/figures.h"
 #include "city/finance.h"
 #include "city/population.h"
 #include "core/buffer.h"
 #include "core/dir.h"
 #include "core/encoding.h"
 #include "core/file.h"
+#include "core/image.h"
 #include "core/log.h"
 #include "core/xml_exporter.h"
 #include "core/xml_parser.h"
@@ -23,6 +25,8 @@
 #include "game/time.h"
 #include "platform/file_manager.h"
 #include "scenario/custom_variable.h"
+#include "scenario/editor.h"
+#include "scenario/invasion.h"
 #include "scenario/property.h"
 #include "translation/translation.h"
 
@@ -1029,6 +1033,7 @@ static int found_city(imperium_region region, int cost, int settlers, imperium_c
     city_finance_treasury_add(-cost);
     city_population_remove_for_troop_request(settlers);
     if (!imperium_realm_save_current_city()) {
+        city_finance_treasury_add(cost);
         return 0;
     }
     if (entry && !move_lock(entry, home_city, new_id)) {
@@ -1036,6 +1041,7 @@ static int found_city(imperium_region region, int cost, int settlers, imperium_c
         return 0;
     }
     int start_year = game_time_year();
+    int start_month = game_time_month();
     // every city of a terrain gets the next landscape variant, so that no two look alike
     int variant = 0;
     for (int i = 0; i < data.realm.num_cities; i++) {
@@ -1060,9 +1066,11 @@ static int found_city(imperium_region region, int cost, int settlers, imperium_c
         imperium_region_enemy(region))) {
         log_error("Imperium: unable to found the outpost", 0, region);
         data.realm.num_cities--;
-        return_to_city(entry, home_city, entry ? cost : 0);
+        return_to_city(entry, home_city, cost);
         return 0;
     }
+    // maps start in January, but the realm is already further on
+    game_time_set_date_forward(start_year, start_month);
     data.loaded_realm_id = realm_id;
     mark_current_game(realm_id, outpost);
     imperium_outpost_init();
@@ -1112,6 +1120,7 @@ int imperium_realm_start_war(imperium_region region)
         return imperium_realm_save_current_city();
     }
     if (!imperium_realm_save_current_city()) {
+        city_finance_treasury_add(IMPERIUM_WAR_COST);
         return 0;
     }
     if (entry) {
@@ -1138,7 +1147,7 @@ int imperium_realm_start_war(imperium_region region)
     if (!load_city(camp->id)) {
         camp->status = IMPERIUM_CITY_OUTPOST;
         save_realm();
-        load_city(home_city);
+        return_to_city(0, home_city, IMPERIUM_WAR_COST);
         return 0;
     }
     data.realm.current_city = camp->id;
@@ -1198,6 +1207,18 @@ imperium_switch_result imperium_realm_switch_to_city(int city_id)
     return IMPERIUM_SWITCH_OK;
 }
 
+/** Cities founded with older versions got the wrong people as their enemy. */
+static void correct_enemy(const imperium_city *city)
+{
+    int enemy_id = scenario_invasion_enemy_id_for_type(imperium_region_enemy(city->region));
+    if (city->status == IMPERIUM_CITY_CAPITAL || city->region < 0 || scenario_property_enemy() == enemy_id ||
+        city_figures_total_invading_enemies() > 0) {
+        return;
+    }
+    scenario_editor_set_enemy(enemy_id);
+    image_load_enemy(enemy_id);
+}
+
 void imperium_realm_on_game_loaded(void)
 {
     // goods sold since the last save are back in the warehouses of the loaded game
@@ -1236,6 +1257,7 @@ void imperium_realm_on_game_loaded(void)
         save_realm();
     }
     if (city) {
+        correct_enemy(city);
         imperium_war_sync_with_realm();
         imperium_empire_map_sync();
         // the city is not fully set up yet: the goods are put into the warehouses on the first update

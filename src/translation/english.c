@@ -2559,7 +2559,7 @@ static translation_string all_strings[] = {
     {TR_IMPERIUM_MESSAGE_TITLE_EMPIRE_DEFEATED, "A great empire has fallen"},
     {TR_IMPERIUM_MESSAGE_TEXT_EMPIRE_DEFEATED, "With its last province the whole empire has fallen to Rome. The people celebrate your triumph, and Caesar's favor rises greatly."},
     {TR_IMPERIUM_MESSAGE_TITLE_WAR_LOST, "Campaign lost"},
-    {TR_IMPERIUM_MESSAGE_TEXT_WAR_LOST, "The enemy has held your war camp for more than six months. The campaign has failed. The camp remains as an outpost that is not pacified; start a new campaign from the realm window to try again."},
+    {TR_IMPERIUM_MESSAGE_TEXT_WAR_LOST, "The enemy has destroyed your war camp or held it for more than six months. The campaign has failed. The camp remains as an outpost that is not pacified; start a new campaign from the realm window to try again."},
     {TR_IMPERIUM_MESSAGE_TITLE_MUTINY, "The praetorians mutiny"},
     {TR_IMPERIUM_MESSAGE_TEXT_MUTINY, "Discontent has spread to the praetorian guard. A band of mutinous praetorians is marching on the city. Stop them with your legions before they ruin your best buildings. Raising Caesar's favor and the mood of the people keeps the guard loyal."},
     {TR_IMPERIUM_MESSAGE_TITLE_RAIDERS_DRIVEN_OFF, "Raiders driven off"},

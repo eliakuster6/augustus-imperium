@@ -25,6 +25,11 @@ int city_map_set_entry_flag(int x, int y);
 int city_map_set_exit_flag(int x, int y);
 
 /**
+ * Forgets where the entry and exit flags are, before a new map is set up
+ */
+void city_map_clear_flags(void);
+
+/**
  * Returns the index of the road network recorded in the 10 largest road networks
  * @return index 0-9, or 11 if it's not one of the 10 largest
  */
