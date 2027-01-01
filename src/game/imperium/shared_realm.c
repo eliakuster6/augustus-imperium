@@ -12,7 +12,7 @@
 #define LOCK_FOLDER "locks"
 #define CITY_FOLDER "cities"
 #define INBOX_FOLDER "inbox"
-#define MAX_INBOX_ENTRIES 64
+#define MAX_INBOX_ENTRIES 512
 #define INBOX_ENTRY_MAX 2048
 #define MAX_OBSERVED_LOCKS 64
 #define CLOCK_TOLERANCE_SECONDS 600

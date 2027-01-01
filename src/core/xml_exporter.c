@@ -139,12 +139,27 @@ static size_t get_attribute_length(const char *attribute)
     }
 }
 
+/** Quotes would end the attribute, ampersands would start an entity: the parser turns both back. */
+static void write_escaped(const char *value, size_t length)
+{
+    size_t start = 0;
+    for (size_t i = 0; i < length; i++) {
+        const char *entity = value[i] == '"' ? "&quot;" : value[i] == '&' ? "&amp;" : 0;
+        if (entity) {
+            buffer_write_raw(data.output_buf, value + start, i - start);
+            buffer_write_raw(data.output_buf, entity, strlen(entity));
+            start = i + 1;
+        }
+    }
+    buffer_write_raw(data.output_buf, value + start, length - start);
+}
+
 void xml_exporter_add_attribute_text(const char *name, const char *value)
 {
     add_whitespaces(1);
     buffer_write_raw(data.output_buf, name, strlen(name));
     buffer_write_raw(data.output_buf, "=\"", 2);
-    buffer_write_raw(data.output_buf, value, get_attribute_length(value));
+    write_escaped(value, get_attribute_length(value));
     buffer_write_raw(data.output_buf, "\"", 1);
 }
 

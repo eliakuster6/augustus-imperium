@@ -76,6 +76,7 @@ static struct {
     struct {
         imperium_notice items[8];
         int count;
+        int entries_waiting; /**< Whether entries stayed in the inbox because there was no room for their notice */
     } notices;
     struct {
         int city_id[IMPERIUM_MAX_CITIES];
@@ -195,6 +196,48 @@ static char *file_to_buffer(const char *filename, size_t *output_length)
     return buf;
 }
 
+/** Whether the quote ends an attribute: another attribute or the end of the tag follows. */
+static int is_closing_quote(const char *quote, const char *end)
+{
+    const char *pos = quote + 1;
+    while (pos < end && (*pos == ' ' || *pos == '\r' || *pos == '\n' || *pos == '\t')) {
+        pos++;
+    }
+    if (pos >= end || *pos == '>' || *pos == '/' || *pos == '?') {
+        return 1;
+    }
+    if (pos == quote + 1) {
+        return 0;
+    }
+    const char *name = pos;
+    while (pos < end && ((*pos >= 'a' && *pos <= 'z') || *pos == '_')) {
+        pos++;
+    }
+    return pos > name && end - pos >= 2 && pos[0] == '=' && pos[1] == '"';
+}
+
+/**
+ * Names with quotes used to be written as they are, which made the whole realm unreadable. Turns such quotes into
+ * apostrophes, so realms that were saved that way can be played again. Correct files stay as they are.
+ */
+static void repair_quotes(char *xml_data, size_t length)
+{
+    const char *end = xml_data + length;
+    int in_value = 0;
+    for (char *pos = xml_data; pos < end; pos++) {
+        if (*pos != '"') {
+            continue;
+        }
+        if (!in_value) {
+            in_value = 1;
+        } else if (is_closing_quote(pos, end)) {
+            in_value = 0;
+        } else {
+            *pos = '\'';
+        }
+    }
+}
+
 static int parse_file(const char *filename, const xml_parser_element *elements, int num_elements)
 {
     size_t length = 0;
@@ -206,6 +249,7 @@ static int parse_file(const char *filename, const xml_parser_element *elements, 
         free(xml_data);
         return 0;
     }
+    repair_quotes(xml_data, length);
     int result = xml_parser_parse(xml_data, (unsigned int) length, 1);
     xml_parser_free();
     free(xml_data);
@@ -690,7 +734,7 @@ static int save_realm(void)
         }
         return write_city_file(entry, city);
     }
-    static uint8_t buf_data[1024 + IMPERIUM_MAX_CITIES * (512 + RESOURCE_MAX * 64)];
+    static uint8_t buf_data[1024 + IMPERIUM_MAX_CITIES * (1024 + RESOURCE_MAX * 64)];
     buffer buf;
     buffer_init(&buf, buf_data, sizeof(buf_data));
     xml_exporter_init(&buf, "imperium_realm");
@@ -801,6 +845,7 @@ int imperium_realm_start_new(const char *name_utf8)
         return 0;
     }
 
+    memset(&data.exports, 0, sizeof(data.exports));
     imperium_realm *realm = &data.realm;
     memset(realm, 0, sizeof(imperium_realm));
     data.loaded_realm_id = 0;
@@ -1224,6 +1269,7 @@ void imperium_realm_on_game_loaded(void)
     // goods sold since the last save are back in the warehouses of the loaded game
     memset(&data.exports, 0, sizeof(data.exports));
     data.local_deliveries_pending = 0;
+    data.notices.entries_waiting = 0;
     if (data.expected_realm_id && imperium_realm_is_active()) {
         set_variable(REALM_VARIABLE, data.expected_realm_id);
     }
@@ -1525,6 +1571,33 @@ static int prepare_share_folder(const char *chosen, char *dst)
     return 0;
 }
 
+static struct {
+    const char *folder;
+    int city_id;
+    int failed;
+} inbox_copy;
+
+static void copy_inbox_entry(const char *path, const char *text)
+{
+    if (!imperium_shared_inbox_put(inbox_copy.folder, imperium_shared_city_box(inbox_copy.city_id),
+        data.shared.player, text)) {
+        log_error("Imperium: unable to share the delivery", path, inbox_copy.city_id);
+        inbox_copy.failed = 1;
+    }
+}
+
+/** Goods and soldiers that are still on their way to a city move along with it. */
+static int copy_inbox(int realm_id, int city_id, const shared_entry *entry)
+{
+    char local_folder[FILE_NAME_MAX];
+    snprintf(local_folder, FILE_NAME_MAX, "%s", realm_path(realm_id, ""));
+    inbox_copy.folder = entry->folder;
+    inbox_copy.city_id = city_id;
+    inbox_copy.failed = 0;
+    imperium_shared_inbox_read(local_folder, imperium_shared_city_box(city_id), copy_inbox_entry);
+    return !inbox_copy.failed;
+}
+
 imperium_share_result imperium_realm_share(const char *folder)
 {
     if (!imperium_realm_get_current() || data.realm.shared || !imperium_realm_player_name()[0]) {
@@ -1565,6 +1638,9 @@ imperium_share_result imperium_realm_share(const char *folder)
         snprintf(dst, FILE_NAME_MAX, "%s", shared_city_path(entry, city->id, "svx"));
         if (!platform_file_manager_copy_file(src, dst) || !write_city_file(entry, city)) {
             log_error("Imperium: unable to share the city", src, city->id);
+            return IMPERIUM_SHARE_FAILED;
+        }
+        if (!copy_inbox(old_id, city->id, entry)) {
             return IMPERIUM_SHARE_FAILED;
         }
     }
@@ -1884,11 +1960,18 @@ const char *imperium_realm_lost_to(void)
 
 // --- deliveries and messages between players ---
 
-static void add_notice(imperium_notice_type type, const char *text)
+/** Whether another notice fits. If not, the entry has to stay in the inbox until the player has read the others. */
+static int has_room_for_notice(void)
 {
-    if (data.notices.count >= (int) (sizeof(data.notices.items) / sizeof(imperium_notice))) {
-        return;
+    if (data.notices.count < (int) (sizeof(data.notices.items) / sizeof(imperium_notice))) {
+        return 1;
     }
+    data.notices.entries_waiting = 1;
+    return 0;
+}
+
+static imperium_notice *add_notice(imperium_notice_type type, const char *text)
+{
     imperium_notice *notice = &data.notices.items[data.notices.count++];
     memset(notice, 0, sizeof(imperium_notice));
     notice->type = type;
@@ -1897,6 +1980,7 @@ static void add_notice(imperium_notice_type type, const char *text)
     if (type == IMPERIUM_NOTICE_MESSAGE) {
         imperium_shared_entry_text(text, "text", notice->text, sizeof(notice->text));
     }
+    return notice;
 }
 
 static void append_utf8(char *dst, size_t dst_size, const char *text)
@@ -1943,7 +2027,7 @@ static void receive_entry(const char *path, const char *text)
         imperium_shared_inbox_remove(path);
         return;
     }
-    if (strcmp(type, "delivery") != 0) {
+    if (strcmp(type, "delivery") != 0 || !has_room_for_notice()) {
         return;
     }
     const char *folder = delivery_folder();
@@ -2012,8 +2096,8 @@ static void receive_entry(const char *path, const char *text)
             waiting);
     }
     if (summary[0]) {
-        add_notice(IMPERIUM_NOTICE_DELIVERY, text);
-        snprintf(data.notices.items[data.notices.count - 1].text, IMPERIUM_NOTICE_TEXT_MAX, "%s", summary);
+        imperium_notice *notice = add_notice(IMPERIUM_NOTICE_DELIVERY, text);
+        snprintf(notice->text, IMPERIUM_NOTICE_TEXT_MAX, "%s", summary);
     }
 }
 
@@ -2021,6 +2105,9 @@ static void receive_message(const char *path, const char *text)
 {
     char type[16];
     if (imperium_shared_entry_text(text, "type", type, sizeof(type)) && strcmp(type, "message") == 0) {
+        if (!has_room_for_notice()) {
+            return;
+        }
         add_notice(IMPERIUM_NOTICE_MESSAGE, text);
     }
     imperium_shared_inbox_remove(path);
@@ -2034,8 +2121,13 @@ static void receive_inbox(void)
         get_variable(CITY_VARIABLE) != data.lock.city_id) {
         return;
     }
+    data.deliveries_received = 0;
     imperium_shared_inbox_read(entry->folder, imperium_shared_city_box(data.lock.city_id), receive_entry);
     imperium_shared_inbox_read(entry->folder, imperium_shared_player_box(data.shared.player), receive_message);
+    if (data.deliveries_received) {
+        // the entries are gone: without saving, the goods would be lost if the game ended now
+        data.lock.save_requested = 1;
+    }
 }
 
 /**
@@ -2300,6 +2392,11 @@ int imperium_realm_take_notice(imperium_notice *notice)
     *notice = data.notices.items[0];
     data.notices.count--;
     memmove(&data.notices.items[0], &data.notices.items[1], data.notices.count * sizeof(imperium_notice));
+    if (!data.notices.count && data.notices.entries_waiting) {
+        data.notices.entries_waiting = 0;
+        data.lock.inbox_requested = data.lock.city_id != 0;
+        data.local_deliveries_pending = 1;
+    }
     return 1;
 }
 
@@ -2364,6 +2461,8 @@ void imperium_realm_update_monthly(void)
         data.lock.inbox_requested = 1;
         data.lock.save_requested = 1;
     }
+    // goods that found no room in the warehouses try again
+    data.local_deliveries_pending = 1;
 }
 
 void imperium_realm_leave_city(void)
