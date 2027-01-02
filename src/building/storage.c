@@ -638,6 +638,9 @@ void building_storage_load_state(buffer *buf, int version)
                 }
                 s->storage.resource_state[remapped].quantity = buffer_read_u8(buf);
             }
+            if (resource_mapping_get_version() < RESOURCE_HAS_WOOL_VERSION) {
+                s->storage.resource_state[RESOURCE_WOOL].state = BUILDING_STORAGE_STATE_ACCEPTING;
+            }
 
             if (storage_buf_size > STORAGE_CURRENT_BUFFER_SIZE) {
                 buffer_skip(buf, storage_buf_size - STORAGE_CURRENT_BUFFER_SIZE);

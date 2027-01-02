@@ -148,6 +148,9 @@ void figure_delete(figure *f)
         case FIGURE_SHEEP:
         case FIGURE_WOLF:
         case FIGURE_ZEBRA:
+        case FIGURE_CATTLE:
+        case FIGURE_DEER:
+        case FIGURE_WILD_BOAR:
         case FIGURE_DELIVERY_BOY:
         case FIGURE_PATRICIAN:
         case FIGURE_PLEBIAN:
@@ -155,6 +158,11 @@ void figure_delete(figure *f)
         case FIGURE_MESS_HALL_COLLECTOR:
         case FIGURE_TRADE_SHIP:
             // nothing to do here
+            break;
+        case FIGURE_HERDER:
+            if (b->type == BUILDING_HERDERS_HUT && b->data.industry.fishing_boat_id == f->id) {
+                b->data.industry.fishing_boat_id = 0;
+            }
             break;
         case FIGURE_WATCHMAN:
             if (f->id == b->figure_id2) {
@@ -300,7 +308,8 @@ int figure_is_legion(const figure *f)
 
 int figure_is_herd(const figure *f)
 {
-    return f->type >= FIGURE_SHEEP && f->type <= FIGURE_ZEBRA;
+    return (f->type >= FIGURE_SHEEP && f->type <= FIGURE_ZEBRA) ||
+        (f->type >= FIGURE_CATTLE && f->type <= FIGURE_WILD_BOAR);
 }
 
 int figure_is_category(figure *f, figure_category category)

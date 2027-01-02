@@ -113,6 +113,7 @@ static figure_type building_type_to_figure_type(building_type type)
         case BUILDING_WORKCAMP:
         case BUILDING_ARCHITECT_GUILD:
         case BUILDING_WHARF:
+        case BUILDING_HERDERS_HUT:
         case BUILDING_DOCK:
         case BUILDING_SHIPYARD:
         case BUILDING_CARAVANSERAI:

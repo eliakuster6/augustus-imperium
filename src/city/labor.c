@@ -61,6 +61,7 @@ static const int CATEGORY_FOR_BUILDING_TYPE[BUILDING_TYPE_MAX] = {
     [BUILDING_VEGETABLE_FARM] = LABOR_CATEGORY_FOOD_PRODUCTION,
     [BUILDING_FRUIT_FARM]     = LABOR_CATEGORY_FOOD_PRODUCTION,
     [BUILDING_WHARF]          = LABOR_CATEGORY_FOOD_PRODUCTION,
+    [BUILDING_HERDERS_HUT]    = LABOR_CATEGORY_FOOD_PRODUCTION,
     [BUILDING_PIG_FARM]       = LABOR_CATEGORY_FOOD_PRODUCTION,
 
     [BUILDING_ENGINEERS_POST]  = LABOR_CATEGORY_ENGINEERING,
@@ -235,7 +236,7 @@ static int is_industry_disabled(building *b)
     if (!b->output_resource_id || b->output_resource_id == RESOURCE_DENARII) {
         return 0;
     }
-    int resource = b->output_resource_id;
+    int resource = b->type == BUILDING_HERDERS_HUT ? RESOURCE_WOOL : b->output_resource_id;
     if (city_data.resource.mothballed[resource]) {
         return 1;
     }

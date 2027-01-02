@@ -23,13 +23,13 @@ typedef struct {
 
 static const terrain_spec SPECS[IMPERIUM_TERRAIN_MAX] = {
     //                             marsh  bank inv fish rad herd
-    [IMPERIUM_TERRAIN_PLAIN]    = { 0.20f, 3, 6, 2, 1, 2 },
-    [IMPERIUM_TERRAIN_RIVER]    = { 0.30f, 4, 6, 3, 1, 1 },
-    [IMPERIUM_TERRAIN_COAST]    = { 0.10f, 2, 6, 6, 2, 1 },
-    [IMPERIUM_TERRAIN_ISLAND]   = { 0.05f, 2, 2, 6, 2, 1 },
-    [IMPERIUM_TERRAIN_FOREST]   = { 0.25f, 2, 6, 2, 1, 2 },
-    [IMPERIUM_TERRAIN_MOUNTAIN] = { 0.00f, 2, 4, 1, 1, 2 },
-    [IMPERIUM_TERRAIN_DESERT]   = { 0.00f, 3, 6, 1, 1, 1 },
+    [IMPERIUM_TERRAIN_PLAIN]    = { 0.20f, 3, 6, 2, 1, 3 },
+    [IMPERIUM_TERRAIN_RIVER]    = { 0.30f, 4, 6, 3, 1, 2 },
+    [IMPERIUM_TERRAIN_COAST]    = { 0.10f, 2, 6, 6, 2, 2 },
+    [IMPERIUM_TERRAIN_ISLAND]   = { 0.05f, 2, 2, 6, 2, 2 },
+    [IMPERIUM_TERRAIN_FOREST]   = { 0.25f, 2, 6, 2, 1, 4 },
+    [IMPERIUM_TERRAIN_MOUNTAIN] = { 0.00f, 2, 4, 1, 1, 3 },
+    [IMPERIUM_TERRAIN_DESERT]   = { 0.00f, 3, 6, 1, 1, 2 },
     [IMPERIUM_TERRAIN_STEPPE]   = { 0.05f, 3, 6, 1, 1, 4 }
 };
 

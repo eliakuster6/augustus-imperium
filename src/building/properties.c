@@ -1080,6 +1080,15 @@ static building_properties properties[BUILDING_TYPE_MAX] = {
         .building_model_data = {.cost = 100, .desirability_value = -8, .desirability_step = 2,
             .desirability_step_size = 2, .desirability_range = 3, .laborers = 12}
     },
+    [BUILDING_HERDERS_HUT] = {
+        .size = 2,
+        .sound_id = SOUND_CITY_PIG_FARM,
+        .custom_asset.group = "Industry",
+        .custom_asset.id = "Hunting_Lodge_C_ON",
+        .event_data.attr = "herders_hut",
+        .building_model_data = {.cost = 60, .desirability_value = -3, .desirability_step = 1,
+            .desirability_step_size = 1, .desirability_range = 3, .laborers = 8}
+    },
     [BUILDING_WHARF] = {
         .size = 2,
         .image_group = 79,

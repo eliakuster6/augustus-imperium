@@ -16,7 +16,7 @@
 
 static const building_type building_set_farms[] = {
     BUILDING_WHEAT_FARM, BUILDING_VEGETABLE_FARM, BUILDING_FRUIT_FARM, BUILDING_OLIVE_FARM,
-    BUILDING_VINES_FARM, BUILDING_PIG_FARM
+    BUILDING_VINES_FARM, BUILDING_PIG_FARM, BUILDING_HERDERS_HUT
 };
 
 #define BUILDING_SET_SIZE_FARMS (sizeof(building_set_farms) / sizeof(building_type))

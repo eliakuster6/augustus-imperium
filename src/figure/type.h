@@ -115,7 +115,12 @@ typedef enum {
     FIGURE_ENEMY_SHIELD_WALL = 100,
     FIGURE_ENEMY_CATAPHRACT = 101,
     FIGURE_ENEMY_SLINGER = 102,
-    FIGURE_TYPE_MAX = 103
+    // Imperium: herds and their herders
+    FIGURE_CATTLE = 103,
+    FIGURE_DEER = 104,
+    FIGURE_WILD_BOAR = 105,
+    FIGURE_HERDER = 106,
+    FIGURE_TYPE_MAX = 107
 } figure_type;
 
 typedef enum {

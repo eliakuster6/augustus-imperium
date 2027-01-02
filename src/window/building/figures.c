@@ -79,7 +79,14 @@ static const int NEW_FIGURE_TYPES[] = {
     0,
     TR_FIGURE_TYPE_PLEBIAN,//97
     TR_FIGURE_TYPE_DOG,//98
-    0
+    0,
+    0,//100
+    0,
+    0,
+    TR_FIGURE_TYPE_CATTLE,//103
+    TR_FIGURE_TYPE_DEER,
+    TR_FIGURE_TYPE_WILD_BOAR,
+    TR_FIGURE_TYPE_HERDER
 };
 
 static generic_button figure_buttons[] = {
@@ -155,6 +162,14 @@ static int big_people_image(figure_type type)
             return assets_get_image_id("Warriors", "catapult_portrait");
         case FIGURE_DOG:
             return assets_get_image_id("Walkers", "dog_portrait");
+        case FIGURE_CATTLE:
+            return assets_lookup_image_id(ASSET_OX);
+        case FIGURE_DEER:
+            return assets_get_image_id("Walkers", "deer_portrait");
+        case FIGURE_WILD_BOAR:
+            return assets_get_image_id("Walkers", "wild_boar_portrait");
+        case FIGURE_HERDER:
+            return assets_get_image_id("Walkers", "Slave Portrait");
         default:
             break;
     }
@@ -432,8 +447,8 @@ static void draw_enemy(building_info_context *c, figure *f)
 static void draw_animal(building_info_context *c, figure *f)
 {
     image_draw(big_people_image(f->type), c->x_offset + 28, c->y_offset + 112, COLOR_MASK_NONE, SCALE_NONE);
-    if (f->type == FIGURE_DOG) {
-        text_draw(translation_for(TR_FIGURE_TYPE_DOG), c->x_offset + 92, c->y_offset + 139, FONT_NORMAL_BROWN, 0);
+    if (f->type >= FIGURE_NEW_TYPES) {
+        text_draw(translation_for(NEW_FIGURE_TYPES[f->type - FIGURE_NEW_TYPES]), c->x_offset + 92, c->y_offset + 139, FONT_NORMAL_BROWN, 0);
     } else {
         lang_text_draw(64, f->type, c->x_offset + 92, c->y_offset + 139, FONT_NORMAL_BROWN);
     }

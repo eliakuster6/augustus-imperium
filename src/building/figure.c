@@ -29,6 +29,7 @@
 #include "figure/figure.h"
 #include "figure/formation_legion.h"
 #include "figure/movement.h"
+#include "figuretype/herder.h"
 #include "figuretype/workcamp.h"
 #include "game/resource.h"
 #include "map/building_tiles.h"
@@ -1542,6 +1543,41 @@ static void spawn_figure_wharf(building *b)
     }
 }
 
+static void spawn_figure_herders_hut(building *b)
+{
+    check_labor_problem(b);
+    if (b->data.industry.fishing_boat_id) {
+        const figure *herder = figure_get(b->data.industry.fishing_boat_id);
+        if (herder->state != FIGURE_STATE_ALIVE || herder->type != FIGURE_HERDER || herder->building_id != b->id) {
+            b->data.industry.fishing_boat_id = 0;
+        }
+    }
+    map_point road;
+    if (!map_has_road_access(b->x, b->y, b->size, &road)) {
+        return;
+    }
+    spawn_labor_seeker(b, road.x, road.y, 50);
+    if (!b->data.industry.fishing_boat_id && b->num_workers > 0) {
+        b->data.industry.fishing_boat_id = figure_herder_create(b, road.x, road.y);
+    }
+    if (has_figure_of_type(b, FIGURE_CART_PUSHER)) {
+        return;
+    }
+    resource_type resource = figure_herder_take_load(b);
+    if (resource == RESOURCE_NONE) {
+        return;
+    }
+    // the cart pusher looks for a place that stores what its building makes
+    b->output_resource_id = resource;
+    figure *f = figure_create(FIGURE_CART_PUSHER, road.x, road.y, DIR_4_BOTTOM);
+    f->action_state = FIGURE_ACTION_20_CARTPUSHER_INITIAL;
+    f->resource_id = resource;
+    f->building_id = b->id;
+    b->figure_id = f->id;
+    f->wait_ticks = 30;
+    f->loads_sold_or_carrying = 1;
+}
+
 static void spawn_figure_shipyard(building *b)
 {
     check_labor_problem(b);
@@ -2202,7 +2238,9 @@ void building_figure_generate(void)
             }
         }
 
-        if (building_is_raw_resource_producer(b->type) ||
+        if (b->type == BUILDING_HERDERS_HUT) {
+            spawn_figure_herders_hut(b);
+        } else if (building_is_raw_resource_producer(b->type) ||
             building_is_farm(b->type) || building_is_workshop(b->type)) {
             spawn_figure_industry(b);
         } else if (b->type >= BUILDING_SENATE_1_UNUSED && b->type <= BUILDING_FORUM_2_UNUSED) {

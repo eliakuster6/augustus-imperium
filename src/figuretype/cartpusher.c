@@ -17,6 +17,7 @@
 #include "figure/image.h"
 #include "figure/movement.h"
 #include "figure/route.h"
+#include "figuretype/herder.h"
 #include "game/resource.h"
 #include "map/road_network.h"
 #include "map/routing_terrain.h"
@@ -176,7 +177,8 @@ static int confirm_food_destination_close(int src_building_id, int dst_building_
         building *src_building = building_get(src_building_id);
         building *dst_building = building_get(dst_building_id);
         int src_building_type = src_building->type;
-        if ((src_building_type >= BUILDING_WHEAT_FARM && src_building_type <= BUILDING_PIG_FARM) || src_building_type == BUILDING_WHARF) {
+        if ((src_building_type >= BUILDING_WHEAT_FARM && src_building_type <= BUILDING_PIG_FARM) ||
+            src_building_type == BUILDING_WHARF || src_building_type == BUILDING_HERDERS_HUT) {
             dist = calc_maximum_distance(src_building->x, src_building->y, dst_building->x, dst_building->y);
         }
         if (dist >= 64) {
@@ -261,7 +263,8 @@ static void determine_cartpusher_destination_food(figure *f, int road_network_id
     if (dst_building_id && config_get(CONFIG_GP_CH_FARMS_DELIVER_CLOSE)) {
         int dist = 0;
         building *dst_building = building_get(dst_building_id);
-        if ((b->type >= BUILDING_WHEAT_FARM && b->type <= BUILDING_PIG_FARM) || b->type == BUILDING_WHARF) {
+        if ((b->type >= BUILDING_WHEAT_FARM && b->type <= BUILDING_PIG_FARM) ||
+            b->type == BUILDING_WHARF || b->type == BUILDING_HERDERS_HUT) {
             dist = calc_maximum_distance(b->x, b->y, dst_building->x, dst_building->y);
         }
         if (dist >= 64) {
@@ -374,6 +377,11 @@ void figure_cartpusher_action(figure *f)
             f->wait_ticks++;
             if (f->wait_ticks > 30 && road_network_id) {
                 determine_cartpusher_destination(f, b, road_network_id);
+                if (b->type == BUILDING_HERDERS_HUT && f->action_state == FIGURE_ACTION_20_CARTPUSHER_INITIAL) {
+                    // nobody takes this load: try the other one the hut has next time
+                    b->output_resource_id = figure_herder_swap_load(b, f->resource_id);
+                    f->resource_id = b->output_resource_id;
+                }
             }
             f->image_offset = 0;
             break;

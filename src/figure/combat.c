@@ -407,6 +407,9 @@ int figure_combat_get_missile_target_for_enemy(figure *enemy, int max_distance, 
             case FIGURE_SHEEP:
             case FIGURE_WOLF:
             case FIGURE_ZEBRA:
+            case FIGURE_CATTLE:
+            case FIGURE_DEER:
+            case FIGURE_WILD_BOAR:
             case FIGURE_SPEAR:
             case FIGURE_DOG:
                 continue;

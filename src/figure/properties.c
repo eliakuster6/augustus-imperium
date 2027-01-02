@@ -423,6 +423,23 @@ static const figure_properties properties[FIGURE_TYPE_MAX] = {
         .category = FIGURE_CATEGORY_ANIMAL,
         .max_damage = 20,
     },
+    [FIGURE_CATTLE] = {
+        .category = FIGURE_CATEGORY_ANIMAL,
+        .max_damage = 30,
+    },
+    [FIGURE_DEER] = {
+        .category = FIGURE_CATEGORY_ANIMAL,
+        .max_damage = 20,
+    },
+    [FIGURE_WILD_BOAR] = {
+        .category = FIGURE_CATEGORY_ANIMAL,
+        .max_damage = 30,
+    },
+    [FIGURE_HERDER] = {
+        .category = FIGURE_CATEGORY_CITIZEN | FIGURE_CATEGORY_INDUSTRY,
+        .sound_type = FIGURE_SOUND_PLEBIAN,
+        .max_damage = 20,
+    },
     [FIGURE_SPEAR] = {
         .category = FIGURE_CATEGORY_INACTIVE | FIGURE_CATEGORY_PROJECTILE,
         .max_damage = 100,

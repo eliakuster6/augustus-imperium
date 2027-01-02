@@ -31,6 +31,7 @@
 #include <string.h>
 
 #define RESOURCES_TO_TRADER_RATIO 60
+#define WOOL_TRADE_AMOUNT 25
 #define LAND_TRADER_DELAY_DAYS 4
 #define SEA_TRADER_DELAY_DAYS 30
 #define LEGACY_MAX_CITIES 41
@@ -375,6 +376,24 @@ void empire_city_change_selling_of_resource(empire_city *city, resource_type res
     empire_object_get_full(city->empire_object_id)->city_sells_resource[resource] = amount;
     if (city->type != EMPIRE_CITY_OURS) {
         trade_route_set_limit(city->route_id, resource, amount, 0);
+    }
+}
+
+void empire_city_add_wool_buyers(void)
+{
+    empire_city *city;
+    array_foreach(cities, city) {
+        if (city->in_use && city->type != EMPIRE_CITY_OURS && city->buys_resource[RESOURCE_WOOL]) {
+            return;
+        }
+    }
+    array_foreach(cities, city) {
+        if (!city->in_use || (city->type != EMPIRE_CITY_TRADE && city->type != EMPIRE_CITY_FUTURE_TRADE)) {
+            continue;
+        }
+        if (city->buys_resource[RESOURCE_POTTERY] || city->buys_resource[RESOURCE_FURNITURE]) {
+            empire_city_change_buying_of_resource(city, RESOURCE_WOOL, WOOL_TRADE_AMOUNT);
+        }
     }
 }
 

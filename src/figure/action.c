@@ -17,6 +17,7 @@
 #include "figuretype/native.h"
 #include "figuretype/service.h"
 #include "figuretype/soldier.h"
+#include "figuretype/herder.h"
 #include "figuretype/supplier.h"
 #include "figuretype/trader.h"
 #include "figuretype/wall.h"
@@ -131,6 +132,10 @@ static void (*figure_action_callbacks[])(figure *f) = {
     figure_enemy_variant_action, // 100 Imperium: shield wall
     figure_enemy_variant_action, // cataphract
     figure_enemy_variant_action, // slinger
+    figure_herd_animal_action, // Imperium: cattle
+    figure_herd_animal_action, // deer
+    figure_herd_animal_action, // wild boar
+    figure_herder_action,
 };
 
 void figure_action_handle(void)

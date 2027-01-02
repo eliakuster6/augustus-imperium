@@ -1,8 +1,10 @@
 #include "animal.h"
 
+#include "assets/assets.h"
 #include "building/building.h"
 #include "city/entertainment.h"
 #include "city/figures.h"
+#include "city/map.h"
 #include "city/view.h"
 #include "city/race_bet.h"
 #include "core/calc.h"
@@ -14,11 +16,15 @@
 #include "figure/image.h"
 #include "figure/movement.h"
 #include "figure/route.h"
+#include "game/imperium/terrain_type.h"
+#include "map/desirability.h"
 #include "map/figure.h"
 #include "map/grid.h"
 #include "map/point.h"
 #include "map/random.h"
+#include "map/routing.h"
 #include "map/terrain.h"
+#include "scenario/data.h"
 #include "scenario/map.h"
 #include "scenario/property.h"
 
@@ -71,26 +77,36 @@ void figure_create_fishing_points(void)
     scenario_map_foreach_fishing_point(create_fishing_point);
 }
 
-static void create_herd(int x, int y)
+/** Imperium: the herds of generated maps, in the order of the herd points. Every terrain has one to tend. */
+static const figure_type TERRAIN_HERDS[IMPERIUM_TERRAIN_MAX][MAX_HERD_POINTS] = {
+    [IMPERIUM_TERRAIN_PLAIN] = { FIGURE_SHEEP, FIGURE_CATTLE, FIGURE_SHEEP, FIGURE_CATTLE },
+    [IMPERIUM_TERRAIN_RIVER] = { FIGURE_SHEEP, FIGURE_CATTLE, FIGURE_SHEEP, FIGURE_CATTLE },
+    [IMPERIUM_TERRAIN_COAST] = { FIGURE_SHEEP, FIGURE_CATTLE, FIGURE_SHEEP, FIGURE_CATTLE },
+    [IMPERIUM_TERRAIN_ISLAND] = { FIGURE_SHEEP, FIGURE_SHEEP, FIGURE_SHEEP, FIGURE_SHEEP },
+    [IMPERIUM_TERRAIN_FOREST] = { FIGURE_DEER, FIGURE_WOLF, FIGURE_WILD_BOAR, FIGURE_DEER },
+    [IMPERIUM_TERRAIN_MOUNTAIN] = { FIGURE_SHEEP, FIGURE_WOLF, FIGURE_SHEEP, FIGURE_WOLF },
+    [IMPERIUM_TERRAIN_DESERT] = { FIGURE_ZEBRA, FIGURE_CATTLE, FIGURE_ZEBRA, FIGURE_CATTLE },
+    [IMPERIUM_TERRAIN_STEPPE] = { FIGURE_SHEEP, FIGURE_CATTLE, FIGURE_DEER, FIGURE_SHEEP }
+};
+
+static int herd_points_used;
+
+static int herd_size(figure_type type)
 {
-    figure_type herd_type;
-    int num_animals;
-    switch (scenario_property_climate()) {
-        case CLIMATE_CENTRAL:
-            herd_type = FIGURE_SHEEP;
-            num_animals = 10;
-            break;
-        case CLIMATE_NORTHERN:
-            herd_type = FIGURE_WOLF;
-            num_animals = 8;
-            break;
-        case CLIMATE_DESERT:
-            herd_type = FIGURE_ZEBRA;
-            num_animals = 12;
-            break;
+    switch (type) {
+        case FIGURE_SHEEP:
+        case FIGURE_DEER:
+            return 10;
+        case FIGURE_ZEBRA:
+            return 12;
         default:
-            return;
+            return 8;
     }
+}
+
+static void create_herd_of(figure_type herd_type, int x, int y)
+{
+    int num_animals = herd_size(herd_type);
     int formation_id = formation_create_herd(herd_type, x, y, num_animals);
     if (formation_id > 0) {
         for (int fig = 0; fig < num_animals; fig++) {
@@ -103,9 +119,84 @@ static void create_herd(int x, int y)
     }
 }
 
+static void create_herd(int x, int y)
+{
+    int terrain = imperium_terrain_get_current();
+    if (terrain >= 0) {
+        create_herd_of(TERRAIN_HERDS[terrain][herd_points_used % MAX_HERD_POINTS], x, y);
+        herd_points_used++;
+        return;
+    }
+    switch (scenario_property_climate()) {
+        case CLIMATE_CENTRAL:
+            create_herd_of(FIGURE_SHEEP, x, y);
+            break;
+        case CLIMATE_NORTHERN:
+            create_herd_of(FIGURE_WOLF, x, y);
+            break;
+        case CLIMATE_DESERT:
+            create_herd_of(FIGURE_ZEBRA, x, y);
+            break;
+        default:
+            break;
+    }
+}
+
 void figure_create_herds(void)
 {
+    herd_points_used = 0;
     scenario_map_foreach_herd_point(create_herd);
+}
+
+static int is_free_pasture(int x, int y)
+{
+    for (int dy = -2; dy <= 2; dy++) {
+        for (int dx = -2; dx <= 2; dx++) {
+            if (!map_grid_is_inside(x + dx, y + dy, 1)) {
+                return 0;
+            }
+            int grid_offset = map_grid_offset(x + dx, y + dy);
+            if (map_terrain_is(grid_offset, ~TERRAIN_MEADOW) || map_desirability_get(grid_offset)) {
+                return 0;
+            }
+        }
+    }
+    return map_routing_distance(map_grid_offset(x, y)) > 0;
+}
+
+static int has_herd_of(figure_type type)
+{
+    for (int i = 1; i < formation_count(); i++) {
+        const formation *m = formation_get(i);
+        if (m->in_use && m->is_herd && m->figure_type == type) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void figure_create_missing_herds(void)
+{
+    int terrain = imperium_terrain_get_current();
+    if (terrain < 0) {
+        return;
+    }
+    const map_tile *entry = city_map_entry_point();
+    map_routing_calculate_distances(entry->x, entry->y);
+    for (int i = 0; i < MAX_HERD_POINTS; i++) {
+        figure_type type = TERRAIN_HERDS[terrain][i];
+        if (type == FIGURE_WOLF || has_herd_of(type)) {
+            continue;
+        }
+        for (int tries = 0; tries < 4000; tries++) {
+            int x = random_from_stdlib() % map_grid_width();
+            int y = random_from_stdlib() % map_grid_height();
+            if (is_free_pasture(x, y)) {
+                create_herd_of(type, x, y);
+                break;
+            }
+        }
+    }
 }
 
 void figure_seagulls_action(figure *f)
@@ -268,6 +359,77 @@ void figure_wolf_action(figure *f)
     }
 }
 
+static void update_herd_animal_image(figure *f)
+{
+    int dir = figure_image_normalize_direction(f->direction < 8 ? f->direction : f->previous_tile_direction);
+    int is_corpse = f->action_state == FIGURE_ACTION_149_CORPSE;
+    int is_resting = f->action_state == FIGURE_ACTION_196_HERD_ANIMAL_AT_REST;
+    switch (f->type) {
+        case FIGURE_CATTLE:
+            f->image_id = is_corpse ? assets_get_image_id("Walkers", "ox_death_01") + figure_image_corpse_offset(f) :
+                assets_get_image_id("Walkers", "ox_ne_01") + dir * 12 + (is_resting ? 0 : f->image_offset);
+            break;
+        case FIGURE_DEER:
+            if (is_corpse) {
+                f->image_id = assets_get_image_id("Walkers", "deer_death_01") + figure_image_corpse_offset(f);
+            } else if (is_resting && (f->id & 3)) {
+                // lowers the head, grazes for a while and looks up again
+                int phase = f->wait_ticks & 0x7f;
+                int frame = phase < 20 ? phase / 4 : phase >= 108 ? (127 - phase) / 4 : 4;
+                f->image_id = assets_get_image_id("Walkers", "deer_eat_ne_01") + dir * 5 + frame;
+            } else {
+                f->image_id = assets_get_image_id("Walkers", "deer_ne_01") + dir * 12 +
+                    (is_resting ? 0 : f->image_offset);
+            }
+            break;
+        default:
+            f->image_id = is_corpse ?
+                assets_get_image_id("Walkers", "wild_boar_death_01") + figure_image_corpse_offset(f) :
+                assets_get_image_id("Walkers", "wild_boar_walk_ne_01") + dir * 8 +
+                (is_resting ? 0 : f->image_offset * 2 / 3);
+            break;
+    }
+}
+
+void figure_herd_animal_action(figure *f)
+{
+    const formation *m = formation_get(f->formation_id);
+    f->terrain_usage = TERRAIN_USAGE_ANIMAL;
+    f->use_cross_country = 0;
+    f->is_ghost = 0;
+    city_figures_add_animal();
+    figure_image_increase_offset(f, 12);
+
+    switch (f->action_state) {
+        case FIGURE_ACTION_150_ATTACK:
+            figure_combat_handle_attack(f);
+            break;
+        case FIGURE_ACTION_149_CORPSE:
+            figure_combat_handle_corpse(f);
+            break;
+        case FIGURE_ACTION_196_HERD_ANIMAL_AT_REST:
+            f->wait_ticks++;
+            if (f->wait_ticks > 400) {
+                f->wait_ticks = f->id & 0x1f;
+                f->action_state = FIGURE_ACTION_197_HERD_ANIMAL_MOVING;
+                herd_get_destination(f->index_in_formation, m, &f->destination_x, &f->destination_y);
+                f->roam_length = 0;
+            }
+            break;
+        case FIGURE_ACTION_197_HERD_ANIMAL_MOVING:
+            figure_movement_move_ticks(f, f->type == FIGURE_DEER ? 2 : 1);
+            if (f->direction == DIR_FIGURE_AT_DESTINATION || f->direction == DIR_FIGURE_LOST) {
+                f->direction = f->previous_tile_direction;
+                f->action_state = FIGURE_ACTION_196_HERD_ANIMAL_AT_REST;
+                f->wait_ticks = f->id & 0x1f;
+            } else if (f->direction == DIR_FIGURE_REROUTE) {
+                figure_route_remove(f);
+            }
+            break;
+    }
+    update_herd_animal_image(f);
+}
+
 static int terrain_blocked_for_animals(int grid_offset)
 {
     return map_terrain_is(grid_offset, TERRAIN_TREE | TERRAIN_ROCK | TERRAIN_WATER |
@@ -278,7 +440,7 @@ void figure_animal_try_nudge_at(int building_center_tile_grid_offset, int animal
 {
     int figure_id = map_figure_at(animal_tile_offset);
     figure *f = figure_get(figure_id);
-    if ((f->type == FIGURE_SHEEP || f->type == FIGURE_ZEBRA) 
+    if (figure_is_herd(f) && f->type != FIGURE_WOLF
         && f->action_state == FIGURE_ACTION_196_HERD_ANIMAL_AT_REST) {
         const int num_tiles = building_size * 4;
         const int *tile_deltas = map_grid_adjacent_offsets(building_size);

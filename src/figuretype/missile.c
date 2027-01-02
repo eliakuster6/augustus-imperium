@@ -104,7 +104,7 @@ static int is_non_citizen(figure *f)
     if (f->type == FIGURE_INDIGENOUS_NATIVE && f->action_state == FIGURE_ACTION_159_NATIVE_ATTACKING) {
         return f->id;
     }
-    if (f->type == FIGURE_WOLF || f->type == FIGURE_SHEEP || f->type == FIGURE_ZEBRA) {
+    if (figure_is_herd(f)) {
         return f->id;
     }
     return 0;

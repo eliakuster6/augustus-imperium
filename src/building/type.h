@@ -229,8 +229,9 @@ typedef enum {
     BUILDING_NATIVE_HUT_ALT_2 = 215,
     BUILDING_NATIVE_LARGE_HUT_ALT_2 = 216,
     BUILDING_NATIVE_PALISADE = 217,
+    BUILDING_HERDERS_HUT = 218, // Imperium
     // helper constants
-    BUILDING_TYPE_MAX = 218
+    BUILDING_TYPE_MAX = 219
 } building_type;
 
 /* When adding a new building increment BUILDING_TYPE_MAX
