@@ -474,7 +474,8 @@ static void calculate_available_food(void)
             b->has_road_access = 1;
             int pct_workers = calc_percentage(
                 b->num_workers, model_get_building(b->type)->laborers);
-            if (pct_workers < 100) {
+            // Imperium: a granary is understaffed when it has fewer workers than the workforce chosen for it
+            if (b->num_workers < building_get_required_workers(b)) {
                 city_data.resource.granaries.understaffed++;
             }
             int amount_stored = 0;

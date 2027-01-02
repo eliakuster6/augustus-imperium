@@ -454,7 +454,7 @@ void window_building_draw_legion_info(building_info_context *c)
     }
 
     text_draw(translation_for(hunger_text), c->x_offset + 290, c->y_offset + 140, FONT_NORMAL_BLACK, 0);
-    // Imperium: general
+    // Imperium: general (name and rank here, the trait and its effect below the formation texts)
     if (m->general_name_id) {
         int rank = formation_legion_general_rank(m);
         int width = text_draw(translation_for(TR_IMPERIUM_GENERAL), c->x_offset + 100, c->y_offset + 40,
@@ -462,13 +462,8 @@ void window_building_draw_legion_info(building_info_context *c)
         width += text_draw(formation_legion_general_name(m), c->x_offset + 100 + width, c->y_offset + 40,
             FONT_NORMAL_BLACK, 0);
         width += text_draw((const uint8_t *) ", ", c->x_offset + 100 + width, c->y_offset + 40, FONT_NORMAL_BLACK, 0);
-        width += text_draw(translation_for(TR_IMPERIUM_GENERAL_RANK_1 + rank - 1), c->x_offset + 100 + width,
+        text_draw(translation_for(TR_IMPERIUM_GENERAL_RANK_1 + rank - 1), c->x_offset + 100 + width,
             c->y_offset + 40, FONT_NORMAL_BLACK, 0);
-        width += text_draw((const uint8_t *) ", ", c->x_offset + 100 + width, c->y_offset + 40, FONT_NORMAL_BLACK, 0);
-        text_draw(translation_for(TR_IMPERIUM_GENERAL_TRAIT_TACTICIAN + m->general_trait),
-            c->x_offset + 100 + width, c->y_offset + 40, FONT_NORMAL_BLACK, 0);
-        text_draw_centered(translation_for(TR_IMPERIUM_GENERAL_EFFECT_TACTICIAN + m->general_trait),
-            c->x_offset + 20, c->y_offset + 335, c->width_blocks * 16 - 40, FONT_NORMAL_BLACK, 0);
     }
     // Imperium: equipment
     text_draw(translation_for(TR_IMPERIUM_LEGION_EQUIPMENT),
@@ -647,6 +642,15 @@ void window_building_draw_legion_info_foreground(building_info_context *c)
         if (class_text) {
             text_draw(translation_for(class_text), c->x_offset + 24, c->y_offset + 388, FONT_NORMAL_BLACK, 0);
         }
+    }
+    // Imperium: trait of the general and what it does
+    if (m->general_name_id && c->height_blocks >= LEGION_INFO_HEIGHT_WITH_GENERAL) {
+        int width = text_draw(translation_for(TR_IMPERIUM_GENERAL_TRAIT_TACTICIAN + m->general_trait),
+            c->x_offset + 24, c->y_offset + 406, FONT_NORMAL_BLACK, 0);
+        width += text_draw((const uint8_t *) ": ", c->x_offset + 24 + width, c->y_offset + 406, FONT_NORMAL_BLACK, 0);
+        text_draw_multiline(translation_for(TR_IMPERIUM_GENERAL_EFFECT_TACTICIAN + m->general_trait),
+            c->x_offset + 24 + width, c->y_offset + 406, BLOCK_SIZE * (c->width_blocks - 3) - width, 0,
+            FONT_NORMAL_BLACK, 0);
     }
 
     if (!m->in_distant_battle &&

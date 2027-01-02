@@ -65,6 +65,7 @@ enum {
     HEIGHT_10_46_BLOCKS = 10,
     HEIGHT_11_28_BLOCKS = 11,
     HEIGHT_13_15_BLOCKS = 13,
+    HEIGHT_14_LEGION = 14,
 };
 
 #define OFFSET(x,y) (x + GRID_SIZE * y)
@@ -139,7 +140,7 @@ static int get_height_id(void)
                 return HEIGHT_5_24_BLOCKS;
         }
     } else if (context.type == BUILDING_INFO_LEGION) {
-        return HEIGHT_11_28_BLOCKS; // Imperium: room for the strengths and weaknesses of the legion
+        return HEIGHT_14_LEGION; // Imperium: room for the strengths and weaknesses of the legion and its general
     } else if (context.type == BUILDING_INFO_BUILDING) {
         const building *b = building_get(context.building_id);
         if (building_is_house(b->type)) {
@@ -547,6 +548,7 @@ static void init(int grid_offset)
         case 11: context.height_blocks = 28; break;
 
         case 13: context.height_blocks = 15; break;
+        case HEIGHT_14_LEGION: context.height_blocks = LEGION_INFO_HEIGHT_WITH_GENERAL; break;
         default: context.height_blocks = 22; break;
     }
     adjust_height_for_storage_buildings(&context);

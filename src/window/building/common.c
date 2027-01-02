@@ -71,7 +71,8 @@ int window_building_get_vertical_offset(building_info_context *c, int new_window
 static int get_employment_info_text(const building *b, int consider_house_covering)
 {
     int text_id;
-    if (b->num_workers >= building_get_laborers(b->type)) {
+    // Imperium: compare with the workforce chosen for the building, not the normal staff
+    if (b->num_workers >= building_get_required_workers(b)) {
         text_id = 0;
     } else if (city_population() <= 0) {
         text_id = 16; // no people in city

@@ -263,11 +263,12 @@ static int get_column_height_employment(const building *b)
         return NO_COLUMN;
     }
 
-    int full_staff = building_get_laborers(b->type);
+    // Imperium: the workforce chosen for the building is its full staff
+    int full_staff = building_get_required_workers(b);
     int pct_staff = calc_percentage(b->num_workers, full_staff);
 
     int height = 100 - pct_staff;
-    if (height == 0) {
+    if (height <= 0) {
         return NO_COLUMN;
     }
     return full_staff ? height / 10 : NO_COLUMN;
@@ -400,8 +401,12 @@ static int get_tooltip_tax_income(tooltip_context *c, int grid_offset)
 static int get_tooltip_employment(tooltip_context *c, int grid_offset)
 {
     building *b = building_get(map_building_at(grid_offset));
-    int full = building_get_laborers(b->type);
+    // Imperium: the workforce chosen for the building is its full staff
+    int full = building_get_required_workers(b);
     int missing = full - b->num_workers;
+    if (missing < 0) {
+        missing = 0;
+    }
 
     if (b->prev_part_building_id) {
         return 0;
