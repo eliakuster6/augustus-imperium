@@ -2503,6 +2503,7 @@ static translation_string all_strings[] = {
     {TR_IMPERIUM_FORT_YES, "built"},
     {TR_IMPERIUM_FORT_NO, "missing"},
     {TR_IMPERIUM_REGIONS_HINT, "Point at a region to see the advantages and disadvantages of its land."},
+    {TR_IMPERIUM_REGIONS_LACKING, "Not possible here:"},
     {TR_IMPERIUM_TERRAIN_PLAIN_DESC, "Plain: much farm land, wheat and vegetables +25%. Open land, attackers come 25% stronger."},
     {TR_IMPERIUM_TERRAIN_RIVER_DESC, "River: fertile banks, wheat, vegetables, fruit and clay +25%, fish and river trade. The river splits the land."},
     {TR_IMPERIUM_TERRAIN_COAST_DESC, "Coast: fish +50%, olives and vines +25%, sea trade. Less farm land."},

@@ -17,6 +17,7 @@
 #include "window/advisors.h"
 #include "window/city.h"
 #include "window/imperium_realm.h"
+#include "window/imperium_regions.h"
 #include "window/plain_message_dialog.h"
 #include "window/popup_dialog.h"
 
@@ -57,7 +58,7 @@ static void init_buttons(void)
     }
     generic_button *back = &buttons[BUTTON_BACK - 1];
     back->x = 256;
-    back->y = 436;
+    back->y = 442;
     back->width = 128;
     back->height = 20;
     back->left_click_handler = button_back;
@@ -85,7 +86,7 @@ static void draw_foreground(void)
 {
     graphics_in_dialog();
 
-    outer_panel_draw(32, 16, 36, 28);
+    outer_panel_draw(32, 16, 36, 29);
     text_draw_centered(translation_for(TR_IMPERIUM_WAR_TITLE), 48, 30, 544, FONT_LARGE_BLACK, 0);
     text_draw_multiline(translation_for(TR_IMPERIUM_WAR_REQUIREMENTS), 56, 58, 528, 0, FONT_NORMAL_BLACK, 0);
 
@@ -119,9 +120,7 @@ static void draw_foreground(void)
     // advantages and disadvantages of the province under the mouse
     unsigned int focus = data.focus_button_id;
     if (focus >= 1 && focus <= NUM_PROVINCES) {
-        imperium_terrain_type terrain = imperium_region_terrain(IMPERIUM_REGION_FREE_MAX + focus - 1);
-        text_draw_multiline(translation_for(imperium_terrain_description(terrain)), 56, 392, 528, 0,
-            FONT_NORMAL_BLACK, 0);
+        window_imperium_regions_draw_description(IMPERIUM_REGION_FREE_MAX + focus - 1, 56, 388, 528);
     } else {
         text_draw_multiline(translation_for(TR_IMPERIUM_WAR_HINT), 56, 392, 528, 0, FONT_NORMAL_BLACK, 0);
     }

@@ -2550,6 +2550,7 @@ static translation_string all_strings[] = {
     {TR_IMPERIUM_FORT_YES, "vorhanden"},
     {TR_IMPERIUM_FORT_NO, "fehlt"},
     {TR_IMPERIUM_REGIONS_HINT, "Zeigen Sie auf eine Region, um die Vor- und Nachteile ihres Landes zu sehen."},
+    {TR_IMPERIUM_REGIONS_LACKING, "Hier nicht möglich:"},
     {TR_IMPERIUM_TERRAIN_PLAIN_DESC, "Ebene: viel Ackerland, Getreide und Gemüse +25 %. Offenes Land, Angreifer kommen 25 % stärker."},
     {TR_IMPERIUM_TERRAIN_RIVER_DESC, "Fluss: fruchtbare Ufer, Getreide, Gemüse, Obst und Ton +25 %, Fisch und Flusshandel. Der Fluss teilt das Land."},
     {TR_IMPERIUM_TERRAIN_COAST_DESC, "Küste: Fisch +50 %, Oliven und Wein +25 %, Seehandel. Weniger Ackerland."},

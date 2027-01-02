@@ -168,3 +168,14 @@ void imperium_random_map_apply_terrain_resources(imperium_terrain_type type)
     building_menu_update();
     city_resource_determine_available(1);
 }
+
+void imperium_random_map_remove_lacking_resources(imperium_region region)
+{
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        if (imperium_region_lacks_resource(region, r)) {
+            empire_city_change_own_resource_availability(r, 0);
+        }
+    }
+    building_menu_update();
+    city_resource_determine_available(1);
+}

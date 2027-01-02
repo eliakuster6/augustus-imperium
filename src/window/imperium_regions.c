@@ -29,6 +29,7 @@
 #define COLUMN_TERRAIN 190
 #define COLUMN_RESOURCES 290
 #define CONFIRM_TEXT_MAX 300
+#define LACKING_TEXT_MAX 300
 
 #define BUTTON_BACK (IMPERIUM_REGION_FREE_MAX + 1)
 
@@ -56,7 +57,7 @@ static void init_buttons(void)
     }
     generic_button *back = &buttons[BUTTON_BACK - 1];
     back->x = 256;
-    back->y = 436;
+    back->y = 442;
     back->width = 128;
     back->height = 20;
     back->left_click_handler = button_back;
@@ -67,13 +68,33 @@ static int is_taken(imperium_region region)
     return imperium_realm_can_found_outpost(region) == IMPERIUM_FOUND_REGION_TAKEN;
 }
 
-static void draw_resources(imperium_terrain_type terrain, int x, int y)
+static void draw_resources(imperium_region region, int x, int y)
 {
     for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
-        if (imperium_terrain_can_produce(terrain, r)) {
+        if (imperium_region_can_produce(region, r)) {
             image_draw(resource_get_data(r)->image.icon, x, y - 4, COLOR_MASK_NONE, SCALE_NONE);
             x += 24;
         }
+    }
+}
+
+void window_imperium_regions_draw_description(imperium_region region, int x, int y, int width)
+{
+    y += text_draw_multiline(translation_for(imperium_terrain_description(imperium_region_terrain(region))), x, y,
+        width, 0, FONT_NORMAL_BLACK, 0);
+
+    uint8_t text[LACKING_TEXT_MAX];
+    uint8_t *cursor = string_copy(translation_for(TR_IMPERIUM_REGIONS_LACKING), text, LACKING_TEXT_MAX);
+    int count = 0;
+    for (resource_type r = RESOURCE_MIN; r < RESOURCE_MAX; r++) {
+        if (imperium_region_lacks_resource(region, r)) {
+            cursor = string_copy(string_from_ascii(count ? ", " : " "), cursor, LACKING_TEXT_MAX - (cursor - text));
+            cursor = string_copy(resource_get_data(r)->text, cursor, LACKING_TEXT_MAX - (cursor - text));
+            count++;
+        }
+    }
+    if (count) {
+        text_draw(text, x, y, FONT_NORMAL_BLACK, 0);
     }
 }
 
@@ -81,7 +102,7 @@ static void draw_foreground(void)
 {
     graphics_in_dialog();
 
-    outer_panel_draw(32, 16, 36, 28);
+    outer_panel_draw(32, 16, 36, 29);
     text_draw_centered(translation_for(TR_IMPERIUM_REGIONS_TITLE), 48, 30, 544, FONT_LARGE_BLACK, 0);
     text_draw_multiline(translation_for(TR_IMPERIUM_REGIONS_COST), 56, 62, 528, 0, FONT_NORMAL_BLACK, 0);
 
@@ -101,16 +122,14 @@ static void draw_foreground(void)
         if (taken) {
             text_draw(translation_for(TR_IMPERIUM_REGIONS_SETTLED), COLUMN_RESOURCES, y, font, color);
         } else {
-            draw_resources(terrain, COLUMN_RESOURCES, y);
+            draw_resources(region, COLUMN_RESOURCES, y);
         }
     }
 
     // advantages and disadvantages of the region under the mouse
     unsigned int focus = data.focus_button_id;
     if (focus >= 1 && focus <= IMPERIUM_REGION_FREE_MAX) {
-        imperium_terrain_type terrain = imperium_region_terrain(focus - 1);
-        text_draw_multiline(translation_for(imperium_terrain_description(terrain)), 56, 396, 528, 0,
-            FONT_NORMAL_BLACK, 0);
+        window_imperium_regions_draw_description(focus - 1, 56, 390, 528);
     } else {
         text_draw_multiline(translation_for(TR_IMPERIUM_REGIONS_HINT), 56, 396, 528, 0, FONT_NORMAL_BLACK, 0);
     }

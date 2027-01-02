@@ -6,6 +6,7 @@
  */
 
 #include "figure/type.h"
+#include "game/imperium/region.h"
 #include "game/imperium/terrain_type.h"
 
 #include <stdint.h>
@@ -36,5 +37,11 @@ int imperium_random_map_start(imperium_terrain_type type, imperium_map_size size
  * Must be called after the scenario has been loaded.
  */
 void imperium_random_map_apply_terrain_resources(imperium_terrain_type type);
+
+/**
+ * Takes the raw materials and food the region lacks away from the current city.
+ * Must be called after imperium_random_map_start.
+ */
+void imperium_random_map_remove_lacking_resources(imperium_region region);
 
 #endif // GAME_IMPERIUM_RANDOM_MAP_H
