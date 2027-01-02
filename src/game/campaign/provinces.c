@@ -19,6 +19,7 @@
 #include "figure/action.h"
 #include "figure/figure.h"
 #include "figure/formation.h"
+#include "figuretype/herder.h"
 #include "game/campaign.h"
 #include "game/imperium/realm.h"
 #include "game/imperium/war.h"
@@ -242,6 +243,12 @@ int campaign_provinces_monthly_production(resource_type r)
     building_type type = resource_get_data(r)->industry;
     if (type == BUILDING_NONE) {
         return 0;
+    }
+    if (r == RESOURCE_WOOL || r == RESOURCE_MEAT) {
+        total += figure_herder_monthly_production(r);
+        if (type == BUILDING_HERDERS_HUT) {
+            return total;
+        }
     }
     for (building *b = building_first_of_type(type); b; b = b->next_of_type) {
         if (b->state == BUILDING_STATE_IN_USE) {

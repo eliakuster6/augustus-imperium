@@ -44,4 +44,9 @@ void imperium_random_map_apply_terrain_resources(imperium_terrain_type type);
  */
 void imperium_random_map_remove_lacking_resources(imperium_region region);
 
+/**
+ * Gives a city from a saved game from before there were herders its herds, its wool and buyers for the wool.
+ */
+void imperium_random_map_add_herds(void);
+
 #endif // GAME_IMPERIUM_RANDOM_MAP_H

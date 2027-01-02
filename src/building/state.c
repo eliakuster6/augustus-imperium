@@ -16,7 +16,8 @@
 static int is_industry_type(const building *b)
 {
     return b->output_resource_id || b->type == BUILDING_NATIVE_CROPS
-        || b->type == BUILDING_SHIPYARD || b->type == BUILDING_WHARF;
+        || b->type == BUILDING_SHIPYARD || b->type == BUILDING_WHARF ||
+        b->type == BUILDING_HERDERS_HUT;
 }
 
 static building_type get_fort_type(building *b)
@@ -114,7 +115,8 @@ static void write_type_data(buffer *buf, const building *b)
         buffer_write_u8(buf, b->data.industry.orientation);
         buffer_write_u8(buf, b->data.industry.has_raw_materials);
         buffer_write_u8(buf, b->data.industry.curse_days_left);
-        if ((b->type >= BUILDING_WHEAT_FARM && b->type <= BUILDING_POTTERY_WORKSHOP) || b->type == BUILDING_WHARF) {
+        if ((b->type >= BUILDING_WHEAT_FARM && b->type <= BUILDING_POTTERY_WORKSHOP) || b->type == BUILDING_WHARF ||
+            b->type == BUILDING_HERDERS_HUT) {
             buffer_write_u8(buf, b->data.industry.age_months);
             buffer_write_u8(buf, b->data.industry.average_production_per_month);
             buffer_write_i16(buf, b->data.industry.production_current_month);
@@ -454,7 +456,8 @@ static void read_type_data(buffer *buf, building *b, int version)
             buffer_skip(buf, 1);
         }
         b->data.industry.curse_days_left = buffer_read_u8(buf);
-        if ((b->type >= BUILDING_WHEAT_FARM && b->type <= BUILDING_POTTERY_WORKSHOP) || b->type == BUILDING_WHARF) {
+        if ((b->type >= BUILDING_WHEAT_FARM && b->type <= BUILDING_POTTERY_WORKSHOP) || b->type == BUILDING_WHARF ||
+            b->type == BUILDING_HERDERS_HUT) {
             b->data.industry.age_months = buffer_read_u8(buf);
             b->data.industry.average_production_per_month = buffer_read_u8(buf);
             b->data.industry.production_current_month = buffer_read_i16(buf);
@@ -499,6 +502,10 @@ static void migrate_accepted_goods(building *b, int permissions)
 
 void building_state_load_from_buffer(buffer *buf, building *b, int building_buf_size, int save_version, int for_preview)
 {
+    if (save_version > SAVE_GAME_LAST_STATIC_RESOURCES) {
+        // the sizes below count all goods of today: files with fewer goods have smaller buildings
+        building_buf_size += BUILDING_STATE_NONSTATIC_RESOURCE_SIZE - resource_total_mapped() * 3;
+    }
     b->state = buffer_read_u8(buf);
     b->faction_id = buffer_read_u8(buf);
     b->unknown_value = buffer_read_u8(buf);

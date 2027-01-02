@@ -57,7 +57,8 @@ int building_get_efficiency(const building *b)
     if (b->state == BUILDING_STATE_MOTHBALLED) {
         return -1;
     }
-    resource_type resource = b->output_resource_id;
+    // a herder's hut switches between wool and meat
+    resource_type resource = b->type == BUILDING_HERDERS_HUT ? RESOURCE_WOOL : b->output_resource_id;
     if (b->data.industry.age_months == 0 || !resource) {
         return -1;
     }
@@ -264,6 +265,11 @@ void building_industry_update_production(int new_day)
                     // remove striker walker
                     figure_delete(figure_get(b->figure_id4));
                 }
+            }
+
+            if (type == BUILDING_HERDERS_HUT) {
+                // the herder brings the goods, there is no work in the hut itself
+                continue;
             }
 
             b->data.industry.has_raw_materials = 0;
@@ -592,7 +598,7 @@ static void update_stats_for_type(building_type type)
             b->data.industry.age_months++;
         }
         int sum_months = b->data.industry.average_production_per_month * (b->data.industry.age_months - 1);
-        int pending_production_percentage = b->type == BUILDING_WHARF ?
+        int pending_production_percentage = b->type == BUILDING_WHARF || b->type == BUILDING_HERDERS_HUT ?
             0 : calc_percentage(b->data.industry.progress, building_industry_get_max_progress(b));
         pending_production_percentage = calc_bound(pending_production_percentage, 0, 100);
         sum_months += b->data.industry.production_current_month + pending_production_percentage;

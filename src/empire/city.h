@@ -73,6 +73,11 @@ void empire_city_set_trade_route_cost(int route_id, int new_cost);
 
 void empire_city_reset_yearly_trade_amounts(void);
 
+/**
+ * Imperium: lets cities that buy pottery or furniture buy wool as well, unless some city buys wool already.
+ */
+void empire_city_add_wool_buyers(void);
+
 void empire_city_change_buying_of_resource(empire_city *city, resource_type resource, unsigned int amount);
 void empire_city_change_selling_of_resource(empire_city *city, resource_type resource, unsigned int amount);
 

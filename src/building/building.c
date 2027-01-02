@@ -853,6 +853,7 @@ int building_is_active(const building *b)
         case BUILDING_TRIUMPHAL_ARCH:
             return b->monument.phase == MONUMENT_FINISHED;
         case BUILDING_WHARF:
+        case BUILDING_HERDERS_HUT:
             return b->num_workers > 0 && b->data.industry.fishing_boat_id;
         case BUILDING_DOCK:
             return b->num_workers > 0 && b->has_water_access;
@@ -1093,7 +1094,7 @@ int building_workforce_is_adjustable(building_type type)
     if (type == BUILDING_GRANARY || type == BUILDING_WAREHOUSE) {
         return 1;
     }
-    if (type == BUILDING_CITY_MINT || type == BUILDING_WHARF) {
+    if (type == BUILDING_CITY_MINT || type == BUILDING_WHARF || type == BUILDING_HERDERS_HUT) {
         return 0;
     }
     return building_is_farm(type) || building_is_raw_resource_producer(type) || building_is_workshop(type);

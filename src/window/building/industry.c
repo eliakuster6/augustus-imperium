@@ -10,7 +10,9 @@
 #include "core/calc.h"
 #include "core/file.h"
 #include "core/string.h"
+#include "empire/city.h"
 #include "figure/figure.h"
+#include "figuretype/herder.h"
 #include "game/imperium/terrain_type.h"
 #include "game/resource.h"
 #include "graphics/button.h"
@@ -574,6 +576,73 @@ void window_building_draw_wharf(building_info_context *c)
     window_building_draw_employment(c, 140);
     window_building_draw_risks(c, c->x_offset + c->width_blocks * BLOCK_SIZE - 76, c->y_offset + 144);
     window_building_draw_description_at(c, BLOCK_SIZE * c->height_blocks - 110, 102, 1);
+}
+
+static translation_key herder_status_text(const building *b)
+{
+    switch (figure_herder_get_status(b)) {
+        case HERDER_STATUS_STORE_FULL: return TR_BUILDING_HERDERS_HUT_STORE_FULL;
+        case HERDER_STATUS_NO_HERD: return TR_BUILDING_HERDERS_HUT_NO_HERD;
+        case HERDER_STATUS_GOING_TO_HERD: return TR_BUILDING_HERDERS_HUT_GOING_TO_HERD;
+        case HERDER_STATUS_TENDING: return TR_BUILDING_HERDERS_HUT_TENDING;
+        case HERDER_STATUS_RETURNING: return TR_BUILDING_HERDERS_HUT_RETURNING;
+        default: return TR_BUILDING_HERDERS_HUT_RESTING;
+    }
+}
+
+static translation_key herd_name(figure_type animal)
+{
+    switch (animal) {
+        case FIGURE_SHEEP: return TR_BUILDING_HERDERS_HUT_SHEEP;
+        case FIGURE_CATTLE: return TR_FIGURE_TYPE_CATTLE;
+        case FIGURE_DEER: return TR_FIGURE_TYPE_DEER;
+        case FIGURE_WILD_BOAR: return TR_FIGURE_TYPE_WILD_BOAR;
+        case FIGURE_ZEBRA: return TR_BUILDING_HERDERS_HUT_ZEBRAS;
+        default: return TR_BUILDING_HERDERS_HUT_NO_ANIMALS;
+    }
+}
+
+void window_building_draw_herders_hut(building_info_context *c)
+{
+    c->help_id = 0;
+    c->advisor_button = ADVISOR_TRADE;
+    window_building_play_sound(c, "wavs/meat_farm.wav");
+    outer_panel_draw(c->x_offset, c->y_offset, c->width_blocks, c->height_blocks);
+    lang_text_draw_centered(CUSTOM_TRANSLATION, TR_BUILDING_HERDERS_HUT, c->x_offset, c->y_offset + 10,
+        BLOCK_SIZE * c->width_blocks, FONT_LARGE_BLACK);
+    int makes_wool = empire_can_produce_resource_naturally(RESOURCE_WOOL);
+    image_draw(resource_get_data(makes_wool ? RESOURCE_WOOL : RESOURCE_MEAT)->image.icon,
+        c->x_offset + 10, c->y_offset + 10, COLOR_MASK_NONE, SCALE_NONE);
+
+    building *b = building_get(c->building_id);
+
+    if (!c->has_road_access) {
+        window_building_draw_description(c, 69, 25);
+    } else if (b->strike_duration_days > 0) {
+        window_building_draw_description(c, CUSTOM_TRANSLATION, TR_WINDOW_BUILDING_WORKSHOP_STRIKING);
+    } else if (city_resource_is_mothballed(RESOURCE_WOOL)) {
+        window_building_draw_description(c, CUSTOM_TRANSLATION, TR_BUILDING_HERDERS_HUT_MOTHBALLED);
+    } else if (b->num_workers <= 0) {
+        window_building_draw_description(c, CUSTOM_TRANSLATION, TR_BUILDING_HERDERS_HUT_NO_EMPLOYEES);
+    } else {
+        window_building_draw_description(c, CUSTOM_TRANSLATION, herder_status_text(b));
+    }
+
+    int width = lang_text_draw(CUSTOM_TRANSLATION, TR_BUILDING_HERDERS_HUT_HERD,
+        c->x_offset + 32, c->y_offset + 90, FONT_NORMAL_BLACK);
+    lang_text_draw(CUSTOM_TRANSLATION, herd_name(figure_herder_get_animal(b)),
+        c->x_offset + 32 + width, c->y_offset + 90, FONT_NORMAL_BLACK);
+
+    width = lang_text_draw(CUSTOM_TRANSLATION, TR_BUILDING_HERDERS_HUT_AVERAGE,
+        c->x_offset + 32, c->y_offset + 110, FONT_NORMAL_BLACK);
+    text_draw_number(b->data.industry.average_production_per_month, '@', "",
+        c->x_offset + 32 + width, c->y_offset + 110, FONT_NORMAL_BLACK, 0);
+
+    inner_panel_draw(c->x_offset + 16, c->y_offset + 136, c->width_blocks - 2, 4);
+    window_building_draw_employment(c, 140);
+    window_building_draw_risks(c, c->x_offset + c->width_blocks * BLOCK_SIZE - 76, c->y_offset + 144);
+    window_building_draw_description_at(c, BLOCK_SIZE * c->height_blocks - 110, CUSTOM_TRANSLATION,
+        makes_wool ? TR_BUILDING_HERDERS_HUT_DESC : TR_BUILDING_HERDERS_HUT_DESC_MEAT);
 }
 
 static void city_mint_conversion_changed(int accepted, int checked)

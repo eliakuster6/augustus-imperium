@@ -15,6 +15,17 @@ void figure_wolf_action(figure *f);
 
 void figure_zebra_action(figure *f);
 
+/**
+ * Imperium: cattle, deer and wild boar.
+ */
+void figure_herd_animal_action(figure *f);
+
+/**
+ * Imperium: herds that the terrain of a generated map has and that are missing in a saved game from before there were
+ * herders. They appear on free land that can be reached from the entry point.
+ */
+void figure_create_missing_herds(void);
+
 void figure_hippodrome_horse_action(figure *f);
 
 void figure_hippodrome_horse_reroute(void);

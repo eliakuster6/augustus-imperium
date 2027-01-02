@@ -40,6 +40,7 @@
 #include "game/cheats.h"
 #include "game/difficulty.h"
 #include "game/file_io.h"
+#include "game/imperium/random_map.h"
 #include "game/imperium/realm.h"
 #include "game/settings.h"
 #include "game/state.h"
@@ -306,6 +307,9 @@ static void initialize_saved_game(void)
     map_routing_update_land();
     building_maintenance_check_rome_access();
     building_granaries_calculate_stocks();
+    if (resource_mapping_get_version() < RESOURCE_HAS_WOOL_VERSION) {
+        imperium_random_map_add_herds();
+    }
     city_resource_determine_available(1);
     city_message_init_problem_areas();
 

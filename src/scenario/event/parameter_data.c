@@ -1424,8 +1424,9 @@ int scenario_events_parameter_data_get_default_value_for_parameter(xml_data_attr
         case PARAMETER_TYPE_COVERAGE_BUILDINGS:
             return BUILDING_THEATER;
         case PARAMETER_TYPE_ROUTE_RESOURCE:
-            // Encode default route_id=1 with RESOURCE_ALL_BUYS (RESOURCE_MAX + 1)
-            return window_editor_select_city_trade_route_encode_route_resource(1, RESOURCE_MAX + 1);
+            // Encode default route_id=1 with RESOURCE_ALL_BUYS
+            return window_editor_select_city_trade_route_encode_route_resource(1,
+                RESOURCE_MAX_WITH_MONUMENT_RESOURCES + 1);
         case PARAMETER_TYPE_ROUTE:
             return 1; // there should be at least one route
         case PARAMETER_TYPE_MONUMENT:

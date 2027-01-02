@@ -42,6 +42,12 @@ static const resource_type resource_mappings[][RESOURCE_ALL] = {
         RESOURCE_CLAY, RESOURCE_TIMBER, RESOURCE_OLIVES, RESOURCE_VINES, RESOURCE_IRON, RESOURCE_MARBLE, RESOURCE_GOLD, RESOURCE_SAND, RESOURCE_STONE,
         RESOURCE_POTTERY, RESOURCE_FURNITURE, RESOURCE_OIL, RESOURCE_WINE, RESOURCE_WEAPONS, RESOURCE_CONCRETE, RESOURCE_BRICKS,
         RESOURCE_DENARII, RESOURCE_TROOPS
+    },
+    {
+        RESOURCE_NONE, RESOURCE_WHEAT, RESOURCE_VEGETABLES, RESOURCE_FRUIT, RESOURCE_MEAT, RESOURCE_FISH,
+        RESOURCE_CLAY, RESOURCE_TIMBER, RESOURCE_OLIVES, RESOURCE_VINES, RESOURCE_IRON, RESOURCE_MARBLE, RESOURCE_GOLD, RESOURCE_SAND, RESOURCE_STONE,
+        RESOURCE_POTTERY, RESOURCE_FURNITURE, RESOURCE_OIL, RESOURCE_WINE, RESOURCE_WEAPONS, RESOURCE_CONCRETE, RESOURCE_BRICKS, RESOURCE_WOOL,
+        RESOURCE_DENARII, RESOURCE_TROOPS
     }
 };
 
@@ -83,6 +89,7 @@ static resource_data resource_info_defaults[RESOURCE_ALL] = {
     [RESOURCE_WEAPONS]    = { .type = RESOURCE_WEAPONS,    .xml_attr_name = "weapons",     .flags = RESOURCE_FLAG_STORABLE,                       .industry = BUILDING_WEAPONS_WORKSHOP,   .production_per_month = 40,  .default_trade_price = { 250, 180 } },
     [RESOURCE_CONCRETE]   = { .type = RESOURCE_CONCRETE,   .xml_attr_name = "concrete",    .flags = RESOURCE_FLAG_NONE,                           .industry = BUILDING_CONCRETE_MAKER,     .production_per_month = 120 },
     [RESOURCE_BRICKS]     = { .type = RESOURCE_BRICKS,     .xml_attr_name = "bricks",      .flags = RESOURCE_FLAG_STORABLE,                       .industry = BUILDING_BRICKWORKS,         .production_per_month = 60,  .default_trade_price = { 200, 150 } },
+    [RESOURCE_WOOL]       = { .type = RESOURCE_WOOL,       .xml_attr_name = "wool",        .flags = RESOURCE_FLAG_STORABLE,                       .industry = BUILDING_HERDERS_HUT,        .production_per_month = 80,  .default_trade_price = {  65,  48 } },
     [RESOURCE_DENARII]    = { .type = RESOURCE_DENARII,    .xml_attr_name = "denarii",     .industry = BUILDING_CITY_MINT, .production_per_month = 200 },
     [RESOURCE_TROOPS]     = { .type = RESOURCE_TROOPS,     .xml_attr_name = "troops",      .industry = BUILDING_BARRACKS,  .production_per_month = 100 }
 };
@@ -246,6 +253,16 @@ void resource_init(void)
     resource_info[RESOURCE_BRICKS].image.editor.icon = assets_get_image_id("UI", "Panelling_Bricks_01");
     resource_info[RESOURCE_BRICKS].image.editor.empire = assets_get_image_id("UI", "Panelling_Bricks_02");
     
+    resource_info[RESOURCE_WOOL].text = lang_get_string(CUSTOM_TRANSLATION, TR_RESOURCE_WOOL);
+    resource_info[RESOURCE_WOOL].image.cart.single_load = assets_get_image_id("Industry", "Wool_Cart_NE");
+    resource_info[RESOURCE_WOOL].image.cart.multiple_loads = assets_get_image_id("Industry", "Wool_Cart_Getting_NE");
+    resource_info[RESOURCE_WOOL].image.cart.eight_loads = assets_get_image_id("Industry", "Wool_Cart_Getting_NE");
+    resource_info[RESOURCE_WOOL].image.storage = assets_get_image_id("Industry", "Warehouse_Wool_01");
+    resource_info[RESOURCE_WOOL].image.icon = assets_get_image_id("UI", "Panelling_Wool_01");
+    resource_info[RESOURCE_WOOL].image.empire = assets_get_image_id("UI", "Panelling_Wool_02");
+    resource_info[RESOURCE_WOOL].image.editor.icon = assets_get_image_id("UI", "Panelling_Wool_01");
+    resource_info[RESOURCE_WOOL].image.editor.empire = assets_get_image_id("UI", "Panelling_Wool_02");
+
     resource_info[RESOURCE_NONE].text = lang_get_string(23, 0);
 
     resource_info[RESOURCE_DENARII].image.icon = image_group(GROUP_RESOURCE_ICONS) + 16;
@@ -305,8 +322,15 @@ void resource_set_mapping(resource_version_t version)
             mapping.joined_meat_and_fish = 0;
             break;
         case RESOURCE_HAS_NEW_MONUMENT_ELEMENTS:
-        default:
             mapping.resources = resource_mappings[4];
+            mapping.inventory = 0;
+            mapping.total_resources = RESOURCE_MAX_WITH_MONUMENT_RESOURCES;
+            mapping.total_food_resources = RESOURCE_MAX_FOOD;
+            mapping.joined_meat_and_fish = 0;
+            break;
+        case RESOURCE_HAS_WOOL_VERSION:
+        default:
+            mapping.resources = resource_mappings[5];
             mapping.inventory = 0;
             mapping.total_resources = RESOURCE_MAX;
             mapping.total_food_resources = RESOURCE_MAX_FOOD;
@@ -370,7 +394,9 @@ void production_rates_save(buffer *buf)
 
 void production_rates_load(buffer *buf)
 {
-    for (resource_type resource = RESOURCE_MIN; resource < RESOURCE_ALL; resource++) {
-        resource_info[resource].production_per_month = buffer_read_u16(buf);
+    // files from before a good was added have no rate for it
+    int total_saved = resource_total_mapped() + RESOURCE_TOTAL_SPECIAL;
+    for (int i = RESOURCE_MIN; i < total_saved; i++) {
+        resource_info[resource_remap(i)].production_per_month = buffer_read_u16(buf);
     }
 }

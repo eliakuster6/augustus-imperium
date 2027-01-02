@@ -26,8 +26,9 @@
 #include "window/editor/select_city_trade_route.h"
 #include "parameter_city.h"
 
-#define RESOURCE_ALL_BUYS RESOURCE_MAX + 1 // max +1 indicates all resources that this trade route buys
-#define RESOURCE_ALL_SELLS RESOURCE_MAX + 2 // max +2 indicates all resources that this trade route sells
+// Fixed numbers: they are saved with the scenario and must not move when a good is added
+#define RESOURCE_ALL_BUYS (RESOURCE_MAX_WITH_MONUMENT_RESOURCES + 1) // indicates all resources that this trade route buys
+#define RESOURCE_ALL_SELLS (RESOURCE_MAX_WITH_MONUMENT_RESOURCES + 2) // indicates all resources that this trade route sells
 //above mirrors the defines in select_city_trade_route.c
 
 static int resource_count(scenario_action_t *action)

@@ -960,6 +960,9 @@ static void draw_depot_resource(building *b, int x, int y, color_t color_mask)
             case RESOURCE_STONE:
                 img_id = assets_get_image_id("Admin_Logistics", "Cart_Depot_Stone");
                 break;
+            case RESOURCE_WOOL:
+                img_id = assets_get_image_id("Admin_Logistics", "Cart_Depot_Wool");
+                break;
             case RESOURCE_BRICKS:
                 img_id = assets_get_image_id("Admin_Logistics", "Cart_Depot_Bricks");
                 break;

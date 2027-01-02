@@ -20,6 +20,10 @@
 #define ANIMAL_MOVE_WAIT_TICKS 401
 #define SHEEP_ROAM_DISTANCE 8
 #define SHEEP_ROAM_DELAY 20
+#define CATTLE_ROAM_DISTANCE 10
+#define CATTLE_ROAM_DELAY 16
+#define DEER_ROAM_DISTANCE 14
+#define DEER_ROAM_DELAY 10
 #define ZEBRA_ROAM_DISTANCE 20
 #define ZEBRA_ROAM_DELAY 4
 #define WOLF_ROAM_DISTANCE 16
@@ -203,6 +207,15 @@ static void update_herd_formation(formation *m, int infinite_wolves_spawning)
         case FIGURE_SHEEP:
             roam_distance = SHEEP_ROAM_DISTANCE;
             roam_delay = SHEEP_ROAM_DELAY;
+            break;
+        case FIGURE_CATTLE:
+        case FIGURE_WILD_BOAR:
+            roam_distance = CATTLE_ROAM_DISTANCE;
+            roam_delay = CATTLE_ROAM_DELAY;
+            break;
+        case FIGURE_DEER:
+            roam_distance = DEER_ROAM_DISTANCE;
+            roam_delay = DEER_ROAM_DELAY;
             break;
         case FIGURE_ZEBRA:
             roam_distance = ZEBRA_ROAM_DISTANCE;

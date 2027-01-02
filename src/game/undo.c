@@ -240,7 +240,7 @@ static void add_building_to_terrain(building *b)
             size = 2;
         }
         map_building_tiles_add(b->id, b->x, b->y, size, 0, 0);
-        if (b->type == BUILDING_WHARF) {
+        if (b->type == BUILDING_WHARF || b->type == BUILDING_HERDERS_HUT) {
             b->data.industry.fishing_boat_id = 0;
         }
     }

@@ -42,6 +42,10 @@ several realms or open a shared realm. There is no fixed victory goal: play as l
   plain, river, coast, island, forest, mountain, desert or steppe.
 - Every region also **lacks certain raw materials or foods** (no olives or vines in Britannia, no wheat in
   Graecia). They have to be imported, so your cities depend on trading with each other.
+- **Herders** work the herds on the map the way fishing boats work the fishing grounds: build a **herder's hut**
+  (Industry > Farm), the herder walks to a herd, tends it and brings the goods back. Sheep give **wool** and meat;
+  cattle, deer, wild boar and zebras give meat. Which animals roam the map depends on the terrain. Wool is a new
+  trade good that cities buying pottery or furniture also take.
 - Every terrain has **advantages and disadvantages** (fishing, raw materials, attacks and more). The game shows
   the bonuses.
 - Enemies attack outposts. Hold out and the outpost is **pacified** and becomes a city.

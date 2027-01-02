@@ -213,6 +213,7 @@ static int get_height_id(void)
             case BUILDING_HOSPITAL:
             case BUILDING_MARKET:
             case BUILDING_LATRINES:
+            case BUILDING_HERDERS_HUT:
             case BUILDING_WHARF:
             case BUILDING_SHIPYARD:
                 return HEIGHT_3_20_BLOCKS;
@@ -764,6 +765,8 @@ static void draw_background(void)
             }
         } else if (btype == BUILDING_WHARF) {
             window_building_draw_wharf(&context);
+        } else if (btype == BUILDING_HERDERS_HUT) {
+            window_building_draw_herders_hut(&context);
         } else if (btype == BUILDING_RESERVOIR) {
             window_building_draw_reservoir(&context);
         } else if (btype == BUILDING_FOUNTAIN) {
@@ -1216,7 +1219,8 @@ static void get_tooltip(tooltip_context *c)
         window_building_barracks_get_tooltip_priority(&translation);
     }
     if (!text_id && !group_id && !translation && !precomposed_text) {
-        if (building_is_farm(btype) || building_is_raw_resource_producer(btype) || building_is_workshop(btype)) {
+        if (btype != BUILDING_HERDERS_HUT &&
+            (building_is_farm(btype) || building_is_raw_resource_producer(btype) || building_is_workshop(btype))) {
             window_building_industry_get_tooltip(&context, &translation);
         }
         if (!translation) {

@@ -301,6 +301,15 @@ int building_image_get(const building *b)
                 default:
                     return assets_get_image_id("Industry", "Sand_Pit_C_ON");
             }
+        case BUILDING_HERDERS_HUT:
+            switch (scenario_property_climate()) {
+                case CLIMATE_NORTHERN:
+                    return assets_get_image_id("Industry", "Hunting_Lodge_N_ON");
+                case CLIMATE_DESERT:
+                    return assets_get_image_id("Industry", "Hunting_Lodge_S_ON");
+                default:
+                    return assets_get_image_id("Industry", "Hunting_Lodge_C_ON");
+            }
         case BUILDING_BRICKWORKS:
             switch (scenario_property_climate()) {
                 case CLIMATE_NORTHERN:

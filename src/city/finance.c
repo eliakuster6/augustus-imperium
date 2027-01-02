@@ -946,15 +946,17 @@ void city_finance_ledger_load_state(buffer *buf, savegame_version_t version)
     buffer_load_dynamic(buf);
 
     trade_ledgers_count = buffer_read_i16(buf);
+    int total_resources = resource_total_mapped();
+    memset(trade_ledgers, 0, sizeof(trade_ledgers));
     for (int i = 0; i < 8; i++) {
         trade_ledgers[i].year = buffer_read_i32(buf);
         trade_ledgers[i].transactions = buffer_read_i32(buf);
-        for (int r = 0; r < RESOURCE_MAX; r++) { trade_ledgers[i].stock[r] = buffer_read_i32(buf); }
-        for (int r = 0; r < RESOURCE_MAX; r++) { trade_ledgers[i].imported[r] = buffer_read_i32(buf); }
-        for (int r = 0; r < RESOURCE_MAX; r++) { trade_ledgers[i].exported[r] = buffer_read_i32(buf); }
-        for (int r = 0; r < RESOURCE_MAX; r++) { trade_ledgers[i].produced[r] = buffer_read_i32(buf); }
-        for (int r = 0; r < RESOURCE_MAX; r++) { trade_ledgers[i].consumed[r] = buffer_read_i32(buf); }
-        for (int r = 0; r < RESOURCE_MAX; r++) { trade_ledgers[i].balance[r] = buffer_read_i32(buf); }
+        for (int r = 0; r < total_resources; r++) { trade_ledgers[i].stock[resource_remap(r)] = buffer_read_i32(buf); }
+        for (int r = 0; r < total_resources; r++) { trade_ledgers[i].imported[resource_remap(r)] = buffer_read_i32(buf); }
+        for (int r = 0; r < total_resources; r++) { trade_ledgers[i].exported[resource_remap(r)] = buffer_read_i32(buf); }
+        for (int r = 0; r < total_resources; r++) { trade_ledgers[i].produced[resource_remap(r)] = buffer_read_i32(buf); }
+        for (int r = 0; r < total_resources; r++) { trade_ledgers[i].consumed[resource_remap(r)] = buffer_read_i32(buf); }
+        for (int r = 0; r < total_resources; r++) { trade_ledgers[i].balance[resource_remap(r)] = buffer_read_i32(buf); }
     }
 
     array_clear(current_year_transactions);
@@ -970,7 +972,7 @@ void city_finance_ledger_load_state(buffer *buf, savegame_version_t version)
         tx->empire_city_id = buffer_read_u16(buf);
         tx->storage_id = buffer_read_u8(buf);
         tx->month = buffer_read_u8(buf);
-        tx->resource_id = buffer_read_u8(buf);
+        tx->resource_id = resource_remap(buffer_read_u8(buf));
         tx->trader_id = buffer_read_u16(buf);
         tx->quantity = buffer_read_i8(buf);
     }
@@ -988,7 +990,7 @@ void city_finance_ledger_load_state(buffer *buf, savegame_version_t version)
         tx->empire_city_id = buffer_read_u16(buf);
         tx->storage_id = buffer_read_u8(buf);
         tx->month = buffer_read_u8(buf);
-        tx->resource_id = buffer_read_u8(buf);
+        tx->resource_id = resource_remap(buffer_read_u8(buf));
         tx->trader_id = buffer_read_u16(buf);
         tx->quantity = buffer_read_i8(buf);
     }

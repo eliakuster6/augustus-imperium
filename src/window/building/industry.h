@@ -31,6 +31,8 @@ void window_building_draw_city_mint(building_info_context *c);
 void window_building_draw_shipyard(building_info_context *c);
 void window_building_draw_wharf(building_info_context *c);
 
+void window_building_draw_herders_hut(building_info_context *c);
+
 void window_building_draw_city_mint_foreground(building_info_context *c);
 int window_building_handle_mouse_city_mint(const mouse *m, building_info_context *c);
 

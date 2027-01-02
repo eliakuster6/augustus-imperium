@@ -16,6 +16,7 @@
 #include "building/variant.h"
 #include "city/buildings.h"
 #include "city/finance.h"
+#include "city/resource.h"
 #include "city/view.h"
 #include "city/warning.h"
 #include "core/config.h"
@@ -451,6 +452,11 @@ static void add_to_map(int type, building *b, int size, int orientation, int wat
             city_buildings_build_triumphal_arch();
             building_menu_update();
             building_construction_clear_type();
+            break;
+        case BUILDING_HERDERS_HUT:
+            add_building(b);
+            // the city has meat to trade from now on
+            city_resource_determine_available(1);
             break;
         case BUILDING_WAREHOUSE:
             add_warehouse(b, orientation);

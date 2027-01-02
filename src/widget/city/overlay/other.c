@@ -80,6 +80,7 @@ static int show_building_religion(const building *b)
 static int show_building_food_stocks(const building *b)
 {
     return b->type == BUILDING_MARKET || b->type == BUILDING_WHARF || b->type == BUILDING_GRANARY ||
+        b->type == BUILDING_HERDERS_HUT ||
         b->type == BUILDING_CARAVANSERAI || b->type == BUILDING_MESS_HALL;
 }
 
@@ -153,6 +154,7 @@ static int show_figure_food_stocks(const figure *f)
         case FIGURE_MESS_HALL_COLLECTOR:
         case FIGURE_DELIVERY_BOY:
         case FIGURE_FISHING_BOAT:
+        case FIGURE_HERDER:
             return 1;
 
         case FIGURE_CART_PUSHER:

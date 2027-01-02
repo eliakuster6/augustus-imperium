@@ -377,6 +377,13 @@ int city_resource_available_by_events(resource_type r)
     return 0;
 }
 
+/** Goods from events and, in Imperium, the meat that herders bring where no farm could produce it. */
+static int is_available_otherwise(resource_type r)
+{
+    return city_resource_available_by_events(r) ||
+        (r == RESOURCE_MEAT && building_first_of_type(BUILDING_HERDERS_HUT));
+}
+
 void city_resource_determine_available(int storable_only)
 {
     for (int i = 0; i < RESOURCE_MAX; i++) {
@@ -394,7 +401,7 @@ void city_resource_determine_available(int storable_only)
         if (!resource_is_storable(r)) {
             continue;
         }
-        if (empire_can_produce_resource(r) || empire_can_import_resource(r) || city_resource_available_by_events(r) ||
+        if (empire_can_produce_resource(r) || empire_can_import_resource(r) || is_available_otherwise(r) ||
             city_resource_get_total_amount(r, 0) > 0 ||
             (game_cheat_filled_markets() && resource_is_inventory(r))) {
             available.resource_list.items[available.resource_list.size++] = r;
@@ -403,7 +410,7 @@ void city_resource_determine_available(int storable_only)
                 available.food_list.items[available.food_list.size++] = r;
                 potential.food_list.items[potential.food_list.size++] = r;
             }
-        } else if (empire_can_produce_resource_potentially(r) || empire_can_import_resource_potentially(r) || city_resource_available_by_events(r)) {
+        } else if (empire_can_produce_resource_potentially(r) || empire_can_import_resource_potentially(r) || is_available_otherwise(r)) {
             potential.resource_list.items[potential.resource_list.size++] = r;
             if (resource_is_food(r)) {
                 potential.food_list.items[potential.food_list.size++] = r;
@@ -415,7 +422,7 @@ void city_resource_determine_available(int storable_only)
             if (resource_is_storable(r)) {
                 continue;
             }
-            if (empire_can_produce_resource(r) || empire_can_import_resource(r) || city_resource_available_by_events(r) ||
+            if (empire_can_produce_resource(r) || empire_can_import_resource(r) || is_available_otherwise(r) ||
                 city_resource_get_total_amount(r, 0) > 0 ||
                 (game_cheat_filled_markets() && resource_is_inventory(r))) {
                 available.resource_list.items[available.resource_list.size++] = r;
@@ -424,7 +431,7 @@ void city_resource_determine_available(int storable_only)
                     available.food_list.items[available.food_list.size++] = r;
                     potential.food_list.items[potential.food_list.size++] = r;
                 }
-            } else if (empire_can_produce_resource_potentially(r) || empire_can_import_resource_potentially(r) || city_resource_available_by_events(r)) {
+            } else if (empire_can_produce_resource_potentially(r) || empire_can_import_resource_potentially(r) || is_available_otherwise(r)) {
                 potential.resource_list.items[potential.resource_list.size++] = r;
                 if (resource_is_food(r)) {
                     potential.food_list.items[potential.food_list.size++] = r;

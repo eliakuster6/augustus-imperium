@@ -8,6 +8,7 @@
 #include "core/log.h"
 #include "core/string.h"
 #include "empire/city.h"
+#include "figuretype/animal.h"
 #include "game/file.h"
 #include "game/file_editor.h"
 #include "game/imperium/map_generator.h"
@@ -126,6 +127,8 @@ static int write_scenario(imperium_terrain_type type, imperium_map_size size, ui
     // the flags of the city played before may lie outside this map
     city_map_clear_flags();
     apply_settings(type, size, start_year, enemy);
+    // the map file carries the terrain: it decides which herds the map starts with
+    imperium_terrain_set_current(type);
     apply_tiles();
     apply_points();
     map_tiles_update_all();
@@ -165,8 +168,20 @@ void imperium_random_map_apply_terrain_resources(imperium_terrain_type type)
             empire_city_change_own_resource_availability(r, imperium_terrain_can_produce(type, r));
         }
     }
+    empire_city_add_wool_buyers();
     building_menu_update();
     city_resource_determine_available(1);
+}
+
+void imperium_random_map_add_herds(void)
+{
+    int terrain = imperium_terrain_get_current();
+    if (terrain < 0) {
+        return;
+    }
+    figure_create_missing_herds();
+    empire_city_change_own_resource_availability(RESOURCE_WOOL, imperium_terrain_can_produce(terrain, RESOURCE_WOOL));
+    empire_city_add_wool_buyers();
 }
 
 void imperium_random_map_remove_lacking_resources(imperium_region region)

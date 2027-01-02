@@ -5,6 +5,7 @@
 #include "city/buildings.h"
 #include "core/config.h"
 #include "empire/city.h"
+#include "figuretype/herder.h"
 #include "game/tutorial.h"
 #include "scenario/allowed_building.h"
 #include "scenario/property.h"
@@ -34,7 +35,7 @@ static const building_type MENU_BUILDING_TYPE[BUILD_MENU_MAX][BUILD_MENU_ITEM_MA
     {BUILDING_MENU_FARMS, BUILDING_MENU_RAW_MATERIALS, BUILDING_MENU_WORKSHOPS,
         BUILDING_MARKET, BUILDING_GRANARY, BUILDING_WAREHOUSE, BUILDING_DEPOT, BUILDING_CARAVANSERAI, 0},
     {BUILDING_WHEAT_FARM, BUILDING_VEGETABLE_FARM, BUILDING_FRUIT_FARM,
-        BUILDING_OLIVE_FARM, BUILDING_VINES_FARM, BUILDING_PIG_FARM, 0},
+        BUILDING_OLIVE_FARM, BUILDING_VINES_FARM, BUILDING_PIG_FARM, BUILDING_HERDERS_HUT, 0},
     {BUILDING_CLAY_PIT, BUILDING_MARBLE_QUARRY, BUILDING_IRON_MINE, BUILDING_TIMBER_YARD, BUILDING_GOLD_MINE,
         BUILDING_STONE_QUARRY, BUILDING_SAND_PIT, 0},
     {BUILDING_WINE_WORKSHOP, BUILDING_OIL_WORKSHOP, BUILDING_WEAPONS_WORKSHOP,
@@ -129,6 +130,8 @@ static int can_get_required_resource(building_type type)
         case BUILDING_CITY_MINT:
             return is_building_type_allowed(BUILDING_SENATE) &&
                 building_monument_has_required_resources_to_build(type);
+        case BUILDING_HERDERS_HUT:
+            return figure_herder_has_herds();
         case BUILDING_HIGHWAY_STATION:
             return is_building_type_allowed(BUILDING_WORKCAMP);
         default:

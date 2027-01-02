@@ -1865,4 +1865,6 @@
 	<image id="import_red_left" src="import_red_left"/>
 	<image id="produced" src="produced"/>
 	<image id="stock" src="stock"/>
+	<image id="Panelling_Wool_01" src="Panelling_Wool_01"/>
+	<image id="Panelling_Wool_02" src="Panelling_Wool_02"/>
 </assetlist>

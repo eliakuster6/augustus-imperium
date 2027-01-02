@@ -27,8 +27,9 @@
 #define DETAILS_ROW_HEIGHT 32
 #define MAX_VISIBLE_ROWS 14
 
-#define RESOURCE_ALL_BUYS RESOURCE_MAX + 1 // max +1 indicates all resources that this trade route buys
-#define RESOURCE_ALL_SELLS RESOURCE_MAX + 2 // max +2 indicates all resources that this trade route sells
+// Fixed numbers: they are saved with the scenario and must not move when a good is added
+#define RESOURCE_ALL_BUYS (RESOURCE_MAX_WITH_MONUMENT_RESOURCES + 1) // indicates all resources that this trade route buys
+#define RESOURCE_ALL_SELLS (RESOURCE_MAX_WITH_MONUMENT_RESOURCES + 2) // indicates all resources that this trade route sells
 
 typedef enum {
     WINDOW_TYPE_TRADE_ROUTES,
