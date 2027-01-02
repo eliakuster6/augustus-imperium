@@ -40,6 +40,8 @@ several realms or open a shared realm. There is no fixed victory goal: play as l
 - Start in **Rome** and build it up as far as you want.
 - Found **outposts** in new regions (2000 denarii and 100 settlers). Every region has its own terrain:
   plain, river, coast, island, forest, mountain, desert or steppe.
+- Every region also **lacks certain raw materials or foods** (no olives or vines in Britannia, no wheat in
+  Graecia). They have to be imported, so your cities depend on trading with each other.
 - Every terrain has **advantages and disadvantages** (fishing, raw materials, attacks and more). The game shows
   the bonuses.
 - Enemies attack outposts. Hold out and the outpost is **pacified** and becomes a city.

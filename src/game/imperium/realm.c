@@ -1114,6 +1114,7 @@ static int found_city(imperium_region region, int cost, int settlers, imperium_c
         return_to_city(entry, home_city, cost);
         return 0;
     }
+    imperium_random_map_remove_lacking_resources(region);
     // maps start in January, but the realm is already further on
     game_time_set_date_forward(start_year, start_month);
     data.loaded_realm_id = realm_id;

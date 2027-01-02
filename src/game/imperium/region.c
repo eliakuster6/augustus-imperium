@@ -1,5 +1,7 @@
 #include "region.h"
 
+#define R(resource) (1u << (resource))
+
 typedef struct {
     imperium_terrain_type terrain;
     translation_key name;
@@ -45,6 +47,34 @@ static const region_info REGIONS[IMPERIUM_REGION_MAX] = {
         IMPERIUM_EMPIRE_GERMANIC, 1 },
     [IMPERIUM_REGION_SCANDIA] = { IMPERIUM_TERRAIN_COAST, TR_IMPERIUM_REGION_SCANDIA, ENEMY_4_GOTH,
         IMPERIUM_EMPIRE_GERMANIC, 2 }
+};
+
+/** Raw materials and food each region lacks although its terrain would offer them. */
+static const unsigned int LACKING_RESOURCES[IMPERIUM_REGION_MAX] = {
+    [IMPERIUM_REGION_HISPANIA] = R(RESOURCE_TIMBER),
+    [IMPERIUM_REGION_GALLIA] = R(RESOURCE_OLIVES),
+    [IMPERIUM_REGION_GERMANIA] = R(RESOURCE_STONE),
+    [IMPERIUM_REGION_BRITANNIA] = R(RESOURCE_OLIVES) | R(RESOURCE_VINES),
+    [IMPERIUM_REGION_SICILIA] = R(RESOURCE_MARBLE),
+    [IMPERIUM_REGION_AFRICA] = R(RESOURCE_GOLD),
+    [IMPERIUM_REGION_DACIA] = R(RESOURCE_MARBLE),
+    [IMPERIUM_REGION_SARMATIA] = R(RESOURCE_STONE),
+    [IMPERIUM_REGION_GRAECIA] = R(RESOURCE_WHEAT),
+    [IMPERIUM_REGION_CORSICA] = R(RESOURCE_CLAY),
+    [IMPERIUM_REGION_RAETIA] = R(RESOURCE_GOLD),
+    [IMPERIUM_REGION_PANNONIA] = R(RESOURCE_OLIVES),
+    [IMPERIUM_REGION_ARMENIA] = R(RESOURCE_IRON),
+    [IMPERIUM_REGION_MESOPOTAMIA] = R(RESOURCE_TIMBER) | R(RESOURCE_OLIVES),
+    [IMPERIUM_REGION_PERSIS] = R(RESOURCE_OLIVES),
+    [IMPERIUM_REGION_CYRENE] = R(RESOURCE_TIMBER),
+    [IMPERIUM_REGION_AEGYPTUS_INFERIOR] = R(RESOURCE_TIMBER) | R(RESOURCE_VINES),
+    [IMPERIUM_REGION_AEGYPTUS_SUPERIOR] = R(RESOURCE_OLIVES),
+    [IMPERIUM_REGION_SARDINIA] = R(RESOURCE_OLIVES),
+    [IMPERIUM_REGION_NUMIDIA] = R(RESOURCE_IRON),
+    [IMPERIUM_REGION_CARTHAGO] = R(RESOURCE_STONE),
+    [IMPERIUM_REGION_RHENUS] = R(RESOURCE_IRON),
+    [IMPERIUM_REGION_ALBIS] = R(RESOURCE_OLIVES) | R(RESOURCE_VINES),
+    [IMPERIUM_REGION_SCANDIA] = R(RESOURCE_WHEAT) | R(RESOURCE_OLIVES) | R(RESOURCE_VINES)
 };
 
 static const translation_key EMPIRE_NAMES[IMPERIUM_EMPIRE_MAX] = {
@@ -96,6 +126,20 @@ imperium_region imperium_empire_region(imperium_empire empire, int stage)
         stage = 0;
     }
     return IMPERIUM_REGION_FREE_MAX + empire * IMPERIUM_EMPIRE_STAGES + stage;
+}
+
+int imperium_region_lacks_resource(imperium_region region, resource_type resource)
+{
+    if (region < 0 || region >= IMPERIUM_REGION_MAX || !imperium_terrain_can_produce(REGIONS[region].terrain, resource)) {
+        return 0;
+    }
+    return (LACKING_RESOURCES[region] & R(resource)) != 0;
+}
+
+int imperium_region_can_produce(imperium_region region, resource_type resource)
+{
+    return imperium_terrain_can_produce(get_info(region)->terrain, resource) &&
+        !imperium_region_lacks_resource(region, resource);
 }
 
 translation_key imperium_empire_name(imperium_empire empire)

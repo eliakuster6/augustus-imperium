@@ -11,6 +11,7 @@
  */
 
 #include "game/imperium/terrain_type.h"
+#include "game/resource.h"
 #include "figure/type.h"
 #include "translation/translation.h"
 
@@ -81,6 +82,17 @@ int imperium_region_stage(imperium_region region);
  * The province of an empire at the given stage.
  */
 imperium_region imperium_empire_region(imperium_empire empire, int stage);
+
+/**
+ * Whether the region lacks a raw material or food that its terrain would otherwise offer.
+ */
+int imperium_region_lacks_resource(imperium_region region, resource_type resource);
+
+/**
+ * Whether a city in this region can produce the given raw material or food itself:
+ * its terrain has to offer the resource and the region must not lack it.
+ */
+int imperium_region_can_produce(imperium_region region, resource_type resource);
 
 translation_key imperium_empire_name(imperium_empire empire);
 
