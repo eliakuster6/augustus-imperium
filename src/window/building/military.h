@@ -22,6 +22,9 @@ int window_building_military_get_standard_image(int legion_id);
 int window_building_military_get_legion_name_group(int legion_id);
 int window_building_military_get_legion_name_id(int legion_id);
 
+/** Imperium: height of the legion window in blocks that leaves room for the trait of the general */
+#define LEGION_INFO_HEIGHT_WITH_GENERAL 31
+
 void window_building_draw_legion_info(building_info_context *c);
 void window_building_draw_legion_info_foreground(building_info_context *c);
 int window_building_handle_mouse_legion_info(const mouse *m, building_info_context *c);

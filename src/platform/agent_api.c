@@ -76,6 +76,7 @@ typedef int agent_socket;
 #include "platform/keyboard_input.h"
 #include "platform/screen.h"
 #include "scenario/property.h"
+#include "translation/translation.h"
 #include "scenario/request.h"
 #include "translation/translation.h"
 #include "window/city.h"
@@ -766,6 +767,19 @@ static void json_messages_since(int sequence)
     json_raw("]");
 }
 
+
+/** Names of the figure types that lang group 64 does not know, starting at FIGURE_WORK_CAMP_WORKER */
+static const translation_key NEW_FIGURE_TYPE_NAMES[] = {
+    TR_FIGURE_TYPE_WORK_CAMP_WORKER, TR_FIGURE_TYPE_WORK_CAMP_SLAVE, TR_FIGURE_TYPE_WORK_CAMP_ARCHITECT,
+    TR_FIGURE_TYPE_MESS_HALL_SUPPLIER, TR_FIGURE_TYPE_MESS_HALL_COLLECTOR, TR_FIGURE_TYPE_PRIEST_SUPPLIER,
+    TR_FIGURE_TYPE_BARKEEP, TR_FIGURE_TYPE_BARKEEP_SUPPLIER, TR_FIGURE_TYPE_TOURIST, TR_FIGURE_TYPE_WATCHMAN,
+    0, 0, TR_FIGURE_TYPE_CARAVANSERAI_SUPPLIER, TR_FIGURE_TYPE_ROBBER, TR_FIGURE_TYPE_LOOTER,
+    TR_FIGURE_TYPE_CARAVANSERAI_COLLECTOR, TR_FIGURE_TYPE_LIGHTHOUSE_SUPPLIER, TR_FIGURE_TYPE_MESS_HALL_COLLECTOR,
+    0, TR_BUILDING_FORT_AUXILIA_INFANTRY, TR_FIGURE_TYPE_BEGGAR, TR_BUILDING_FORT_ARCHERS, TR_FIGURE_ENEMY_CATAPULT,
+    0, TR_FIGURE_TYPE_PLEBIAN, TR_FIGURE_TYPE_DOG, 0,
+    TR_FIGURE_ENEMY_SHIELD_WALL, TR_FIGURE_ENEMY_CATAPHRACT, TR_FIGURE_ENEMY_SLINGER
+};
+
 static void reply_figures(int type_filter)
 {
     json_begin_ok();
@@ -777,11 +791,20 @@ static void reply_figures(int type_filter)
             continue;
         }
         json_raw("%s{\"id\":%u,\"type\":%d,\"name\":", first ? "" : ",", f->id, f->type);
+        int new_index = f->type - FIGURE_WORK_CAMP_WORKER;
         if (f->type < FIGURE_WORK_CAMP_WORKER) {
             json_game_string(lang_get_string(64, f->type));
+        } else if (new_index < (int) (sizeof(NEW_FIGURE_TYPE_NAMES) / sizeof(NEW_FIGURE_TYPE_NAMES[0])) &&
+            NEW_FIGURE_TYPE_NAMES[new_index]) {
+            json_game_string(translation_for(NEW_FIGURE_TYPE_NAMES[new_index]));
         } else {
             // lang group 64 only names the original figure types, newer ones would get a random citizen name
             json_raw("\"figure type %d\"", f->type);
+        }
+        if ((f->type == FIGURE_TRADE_CARAVAN || f->type == FIGURE_TRADE_CARAVAN_DONKEY ||
+            f->type == FIGURE_TRADE_SHIP) && f->empire_city_id) {
+            json_raw(",\"city\":");
+            json_game_string(empire_city_get_name(empire_city_get(f->empire_city_id)));
         }
         json_raw(",\"x\":%d,\"y\":%d,\"action\":%d,\"building\":%u,\"destination\":%u"
             ",\"resource\":%d,\"loads\":%d,\"wait\":%d}", f->x, f->y, f->action_state, f->building_id,

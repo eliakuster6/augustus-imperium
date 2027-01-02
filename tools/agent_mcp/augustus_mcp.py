@@ -237,7 +237,11 @@ def empire() -> str:
 _type_cache: dict[str, int] = {}
 SMALL_TEMPLES = range(60, 65)  # BUILDING_SMALL_TEMPLE_CERES ... _VENUS
 LARGE_TEMPLES = range(65, 70)
-ALIASES = {"garden": 39, "gardens": 39, "housing": 10, "house": 10, "engineer": 81, "farm": 100}
+ALIASES = {"garden": 39, "gardens": 39, "housing": 10, "house": 10, "engineer": 81, "farm": 100,
+           # the game calls farms by their crop only ("Wheat", "Vines", ...)
+           "wheatfarm": 100, "vegetablefarm": 101, "fruitfarm": 102, "olivefarm": 103, "olivesfarm": 103,
+           "vinefarm": 104, "vinesfarm": 104, "vineyard": 104, "pigfarm": 105, "weaponsworkshop": 112,
+           "furnitureworkshop": 113, "potteryworkshop": 114, "wineworkshop": 110, "oilworkshop": 111}
 
 
 def _normalize(name: str) -> str:
@@ -289,7 +293,9 @@ def _build(building: str | int, x: int, y: int, x2: int | None, y2: int | None) 
 def build(building: str | int, x: int, y: int, x2: int | None = None, y2: int | None = None) -> str:
     """Places a building like the player would. building: type id or name ("road", "prefecture", "well",
     "small tent" for housing, "small temple ceres", "large temple mars", ...). x,y is the start tile, x2,y2 the end tile for roads, walls, aqueducts,
-    housing areas, clearing land. Reports cost, money spent, the building at x,y and warnings."""
+    housing areas, clearing land. Buildings are placed with x,y as their top corner, except reservoirs: there
+    x,y is the middle tile, as under the player's cursor. Reports cost, money spent, the building at x,y and
+    warnings."""
     return json.dumps(_build(building, x, y, x2, y2), ensure_ascii=False)
 
 
